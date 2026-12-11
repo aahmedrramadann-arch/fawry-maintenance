@@ -712,3 +712,873 @@
         return JSON.parse(localStorage.getItem(LOCAL_MISSED_KEY) || "[]");
       } catch {
         return [];
+      }
+    }
+
+    function saveLocalMissedVisits(list) {
+      localStorage.setItem(LOCAL_MISSED_KEY, JSON.stringify(list));
+    }
+
+    function mergeUsersList(cloudUsers) {
+      const map = new Map();
+      map.set(ADMIN_ACCOUNT.code, ADMIN_ACCOUNT);
+      [...cloudUsers, ...loadLocalUsers()].forEach(u => {
+        if (u && u.code && u.code.toUpperCase() !== ADMIN_ACCOUNT.code) {
+          const upper = u.code.toUpperCase();
+          map.set(upper, { ...u, code: upper, role: u.role || "rep" });
+        }
+      });
+      allUsers = Array.from(map.values());
+      saveLocalUsers(allUsers);
+
+      if (currentUser && currentUser.code !== ADMIN_ACCOUNT.code) {
+        const refreshed = allUsers.find(u => u.code === currentUser.code);
+        if (refreshed) {
+          currentUser = refreshed;
+          localStorage.setItem("fawry_session_user", JSON.stringify(refreshed));
+          updateHeaderAndPermissions();
+        }
+      }
+
+      populateRepDropdowns();
+      renderTeamTable();
+    }
+
+    db.collection("users").onSnapshot((snapshot) => {
+      const cloudUsers = snapshot.docs.map(doc => doc.data());
+      mergeUsersList(cloudUsers);
+    }, () => {
+      populateRepDropdowns();
+      renderTeamTable();
+    });
+
+    // إنشاء حساب جديد بنفسه (دوره الافتراضي مندوب حتى يحدده الأدمن)
+    document.getElementById("registerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("regName").value.trim();
+      const code = document.getElementById("regCode").value.trim().toUpperCase();
+      const pin = document.getElementById("regPin").value.trim();
+
+      if (!name || !code || !pin) return;
+      if (code === ADMIN_ACCOUNT.code) {
+        alert("هذا الحساب محجوز للأدمن.");
+        return;
+      }
+
+      const exists = allUsers.some(u => u.code.toUpperCase() === code);
+      if (exists) {
+        alert("هذا الرقم الوظيفي مسجل بالفعل! يمكنك تسجيل الدخول به مباشرة.");
+        switchAuthMode("login");
+        document.getElementById("loginCode").value = code;
+        return;
+      }
+
+      const newUser = {
+        name,
+        code,
+        pin,
+        role: "rep"
+      };
+
+      const nextLocal = [...loadLocalUsers(), newUser];
+      saveLocalUsers(nextLocal);
+      mergeUsersList([]);
+
+      try {
+        await db.collection("users").doc(code).set(newUser);
+      } catch {}
+
+      currentUser = newUser;
+      localStorage.setItem("fawry_session_user", JSON.stringify(newUser));
+      document.getElementById("registerForm").reset();
+      initAppForUser();
+    });
+
+    // تسجيل الدخول (بالأدمن أو أي مستخدم مسجل)
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inputVal = document.getElementById("loginCode").value.trim();
+      const pin = document.getElementById("loginPin").value.trim();
+
+      const isAdminInput =
+        inputVal.toUpperCase() === ADMIN_ACCOUNT.code ||
+        inputVal.toLowerCase() === "admin" ||
+        inputVal === ADMIN_ACCOUNT.name;
+
+      if (isAdminInput && pin === ADMIN_ACCOUNT.pin) {
+        currentUser = { ...ADMIN_ACCOUNT };
+        localStorage.setItem("fawry_session_user", JSON.stringify(currentUser));
+        initAppForUser();
+        return;
+      }
+
+      const found = allUsers.find(
+        u => u.code.toUpperCase() !== ADMIN_ACCOUNT.code &&
+             (u.code.toUpperCase() === inputVal.toUpperCase() || u.name === inputVal) &&
+             u.pin === pin
+      );
+
+      if (!found) {
+        alert("البيانات غير صحيحة! تأكد من الرقم الوظيفي أو إيميل الأدمن وكلمة المرور.");
+        return;
+      }
+
+      currentUser = found;
+      localStorage.setItem("fawry_session_user", JSON.stringify(found));
+      initAppForUser();
+    });
+
+    function logout() {
+      localStorage.removeItem("fawry_session_user");
+      currentUser = null;
+      visibleReports = [];
+      document.getElementById("appScreen").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+    }
+
+    function updateHeaderAndPermissions() {
+      if (!currentUser) return;
+      document.getElementById("headerUserName").textContent = currentUser.name;
+      document.getElementById("headerUserCode").textContent = `(${currentUser.code})`;
+
+      const roleMap = {
+        admin: { label: "أدمن", cls: "badge-admin" },
+        manager: { label: "مدير منطقة", cls: "badge-manager" },
+        supervisor: { label: "مشرف", cls: "badge-supervisor" },
+        rep: { label: "مندوب", cls: "badge-rep" }
+      };
+      const badge = document.getElementById("headerUserRoleBadge");
+      const rInfo = roleMap[currentUser.role] || roleMap.rep;
+      badge.textContent = rInfo.label;
+      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${rInfo.cls}`;
+
+      const isAdmin = currentUser.role === "admin";
+      const isSupervisorOrManagerOrAdmin = ["admin", "manager", "supervisor"].includes(currentUser.role);
+
+      if (isAdmin) document.getElementById("tabBtnTeamManage").classList.remove("hidden");
+      else document.getElementById("tabBtnTeamManage").classList.add("hidden");
+
+      ["tabBtnMissedVisits", "supervisorDirectExportBtn", "filterRepSelect"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (isSupervisorOrManagerOrAdmin) el.classList.remove("hidden");
+        else el.classList.add("hidden");
+      });
+    }
+
+    function initAppForUser() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      updateHeaderAndPermissions();
+      populateRepDropdowns();
+      renderTeamTable();
+      refreshVisibleReports();
+      renderMissedVisitsTable();
+      listenToReports();
+      listenToMissedVisits();
+    }
+
+    function populateRepDropdowns() {
+      const filterSel = document.getElementById("filterRepSelect");
+      const missedSel = document.getElementById("missedVisitRep");
+      const reps = allUsers.filter(u => u.code !== ADMIN_ACCOUNT.code && u.role === "rep");
+
+      if (filterSel) {
+        const prev = filterSel.value || "ALL";
+        filterSel.innerHTML = `<option value="ALL">جميع المناديب</option>` + reps.map(r =>
+          `<option value="${r.code}">${r.name} (${r.code})</option>`
+        ).join("");
+        if (Array.from(filterSel.options).some(o => o.value === prev)) filterSel.value = prev;
+      }
+
+      if (missedSel) {
+        const prevMissed = missedSel.value || "";
+        missedSel.innerHTML = `<option value="">-- اختر المندوب --</option>` + reps.map(r =>
+          `<option value="${r.code}">${r.name} (${r.code})</option>`
+        ).join("");
+        if (Array.from(missedSel.options).some(o => o.value === prevMissed)) missedSel.value = prevMissed;
+      }
+    }
+
+    function updateCenters() {
+      const sector = document.getElementById("sectorSelect").value;
+      const centerSelect = document.getElementById("centerSelect");
+      centerSelect.innerHTML = '<option value="">-- اختر المركز --</option>';
+      if (centersBySector[sector]) {
+        centersBySector[sector].forEach(c => {
+          centerSelect.innerHTML += `<option value="${c}">${c}</option>`;
+        });
+      }
+    }
+
+    function updateFaults() {
+      const model = document.getElementById("terminalModel").value;
+      const faultSelect = document.getElementById("faultType");
+      faultSelect.innerHTML = '<option value="">-- اختر نوع العطل --</option>';
+      if (faultsByModel[model]) {
+        faultsByModel[model].forEach(f => {
+          faultSelect.innerHTML += `<option value="${f}">${f}</option>`;
+        });
+      }
+    }
+
+    function getUserScopedPool() {
+      if (!currentUser) return [];
+      if (["admin", "manager", "supervisor"].includes(currentUser.role)) return masterReports;
+      return masterReports.filter(r => r.createdByCode === currentUser.code);
+    }
+
+    function getScopedReportsByAccount(accountQuery, reportTypeFilter = "ALL", dateFilter = "", repFilter = "ALL") {
+      const q = (accountQuery || "").trim().toLowerCase();
+      if (!q) return [];
+
+      let matches = getUserScopedPool().filter(r => (r.merchantCode || "").trim().toLowerCase() === q);
+      if (repFilter && repFilter !== "ALL") matches = matches.filter(r => r.createdByCode === repFilter);
+      if (reportTypeFilter && reportTypeFilter !== "ALL") matches = matches.filter(r => (r.reportType || "إغلاق طلب الصيانة") === reportTypeFilter);
+      if (dateFilter) matches = matches.filter(r => (r.isoDate || "") === dateFilter);
+      return matches;
+    }
+
+    function refreshVisibleReports() {
+      const searchVal = (document.getElementById("searchInput")?.value || "").trim();
+      const formAccountVal = (document.getElementById("merchantCode")?.value || "").trim();
+      const activeAccount = searchVal || formAccountVal;
+      const typeFilter = document.getElementById("filterReportType")?.value || "ALL";
+      const dateFilter = document.getElementById("filterReportDate")?.value || "";
+      const repFilter = document.getElementById("filterRepSelect")?.value || "ALL";
+
+      visibleReports = getScopedReportsByAccount(activeAccount, typeFilter, dateFilter, repFilter);
+      updateStats();
+      renderReportsTable();
+    }
+
+    function onMerchantCodeInput() {
+      const code = (document.getElementById("merchantCode").value || "").trim();
+      const alertBox = document.getElementById("previousAccountAlert");
+      const detailsBox = document.getElementById("previousAccountDetails");
+
+      const matches = getScopedReportsByAccount(code, "ALL", "", "ALL");
+      if (!code || matches.length === 0) {
+        alertBox.classList.add("hidden");
+        detailsBox.innerHTML = "";
+        refreshVisibleReports();
+        return;
+      }
+
+      alertBox.classList.remove("hidden");
+      detailsBox.innerHTML = matches.slice(0, 3).map(m =>
+        `<div>• <b>${m.isoDate || m.dateStr}</b> — النوع: <b>${m.reportType || "إغلاق طلب الصيانة"}</b> | التاجر: <b>${m.merchantName}</b> | الحالة: <b>${m.status}</b> | فيد باك: ${m.supervisorFeedback || m.notes || "-"}</div>`
+      ).join("");
+
+      refreshVisibleReports();
+    }
+
+    function openMatchedAccountInHistory() {
+      const code = (document.getElementById("merchantCode").value || "").trim();
+      const chosenDate = document.getElementById("reportDate")?.value || "";
+      const chosenType = document.getElementById("reportType")?.value || "ALL";
+      switchTab("reportsList");
+      document.getElementById("searchInput").value = code;
+      if (chosenDate) document.getElementById("filterReportDate").value = chosenDate;
+      if (chosenType) document.getElementById("filterReportType").value = chosenType;
+      refreshVisibleReports();
+    }
+
+    function mergeMasterReports(cloudList) {
+      const map = new Map();
+      [...cloudList, ...loadLocalReports()].forEach((r) => {
+        const key = r.id || r.localKey || `${r.timestamp}_${r.merchantCode}_${r.serialNumber}`;
+        if (!map.has(key)) map.set(key, { ...r, id: key });
+      });
+      masterReports = Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      saveLocalReports(masterReports);
+      refreshVisibleReports();
+    }
+
+    function buildReportPayload() {
+      const now = new Date();
+      const ts = Date.now();
+      const reportType = document.getElementById("reportType").value;
+      const selectedIsoDate = document.getElementById("reportDate").value || now.toISOString().split("T")[0];
+      const formattedArDate = new Date(selectedIsoDate + "T00:00:00").toLocaleDateString("ar-EG");
+
+      const auditResult = document.getElementById("auditResult")?.value || "";
+      const auditSerialCheck = document.getElementById("auditSerialCheck")?.value || "";
+      const auditNote = document.getElementById("auditNote")?.value.trim() || "";
+
+      const faultType = document.getElementById("faultType")?.value || "";
+      const closureStatus = document.getElementById("reportStatus")?.value || "";
+      const closureAction = document.getElementById("closureAction")?.value || "";
+      const replacementSerial = document.getElementById("replacementSerial")?.value.trim().toUpperCase() || "";
+
+      return {
+        localKey: `rep_${ts}_${Math.random().toString(36).slice(2, 7)}`,
+        reportType,
+        dateStr: formattedArDate,
+        isoDate: selectedIsoDate,
+        timeStr: now.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+        timestamp: ts,
+        sector: document.getElementById("sectorSelect").value,
+        center: document.getElementById("centerSelect").value,
+        merchantCode: document.getElementById("merchantCode").value.trim(),
+        merchantName: document.getElementById("merchantName").value.trim(),
+        merchantPhone: document.getElementById("merchantPhone").value.trim(),
+        terminalModel: document.getElementById("terminalModel").value,
+        serialNumber: document.getElementById("serialNumber").value.trim().toUpperCase(),
+        auditResult,
+        auditSerialCheck,
+        auditNote,
+        faultType,
+        closureAction,
+        replacementSerial,
+        status: reportType === "أوديت" ? auditResult : closureStatus,
+        notes: document.getElementById("notes").value.trim(),
+        supervisorFeedback: "",
+        createdByCode: currentUser.code,
+        createdByName: currentUser.name
+      };
+    }
+
+    async function persistReport(payload) {
+      const currentLocal = loadLocalReports();
+      currentLocal.unshift({ ...payload, id: payload.localKey });
+      saveLocalReports(currentLocal);
+      mergeMasterReports([]);
+
+      try {
+        await db.collection("maintenance_reports").doc(payload.localKey).set(payload);
+      } catch (err) {
+        console.warn("Saved locally:", err);
+      }
+    }
+
+    document.getElementById("reportForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = buildReportPayload();
+      await persistReport(payload);
+      const keepType = payload.reportType;
+      const keepDate = payload.isoDate;
+      document.getElementById("reportForm").reset();
+      document.getElementById("reportType").value = keepType;
+      document.getElementById("reportDate").value = keepDate;
+      toggleTypeSpecificFields();
+      document.getElementById("previousAccountAlert").classList.add("hidden");
+      alert(`✅ تم حفظ تقرير (${payload.reportType}) ليوم ${payload.isoDate} بنجاح!`);
+    });
+
+    async function saveAndSendWhatsApp() {
+      const form = document.getElementById("reportForm");
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      const payload = buildReportPayload();
+      await persistReport(payload);
+      const keepType = payload.reportType;
+      const keepDate = payload.isoDate;
+      form.reset();
+      document.getElementById("reportType").value = keepType;
+      document.getElementById("reportDate").value = keepDate;
+      toggleTypeSpecificFields();
+      document.getElementById("previousAccountAlert").classList.add("hidden");
+      openWhatsAppReport(payload);
+    }
+
+    function openWhatsAppReport(r) {
+      const isAudit = (r.reportType || "") === "أوديت";
+      const typeDetails = isAudit
+        ? `🔍 نتيجة الأوديت: ${r.auditResult || r.status}\n📋 مطابقة السيريال/الملحقات: ${r.auditSerialCheck || "-"}\n🗒️ ملاحظة الأوديت: ${r.auditNote || "-"}`
+        : `🛠️ العطل: ${r.faultType || "-"}\n🔧 إجراء الإغلاق: ${r.closureAction || "-"}\n📌 حالة الإغلاق: ${r.status}\n🔢 سيريال بديل/مسحوب: ${r.replacementSerial || "-"}`;
+
+      const msg = `*تقرير ${r.reportType || "صيانة"} - فوري* ⚡
+📅 اليوم: ${r.isoDate || r.dateStr} (${r.timeStr})
+📍 القطاع/المركز: ${r.sector} - ${r.center}
+🏪 التاجر: ${r.merchantName} (حساب: ${r.merchantCode})
+📱 موبايل التاجر: ${r.merchantPhone}
+📟 الماكينة: ${r.terminalModel} (${r.serialNumber})
+${typeDetails}
+💬 فيد باك المشرف: ${r.supervisorFeedback || r.notes || "لا يوجد"}
+👷 المندوب: ${r.createdByName}`;
+
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    function listenToReports() {
+      db.collection("maintenance_reports")
+        .orderBy("timestamp", "desc")
+        .onSnapshot((snapshot) => {
+          const cloudList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          mergeMasterReports(cloudList);
+        }, () => {
+          mergeMasterReports([]);
+        });
+    }
+
+    function updateStats() {
+      document.getElementById("statTotal").textContent = visibleReports.length;
+      document.getElementById("statAudit").textContent = visibleReports.filter(r => (r.reportType || "") === "أوديت").length;
+      document.getElementById("statClosure").textContent = visibleReports.filter(r => (r.reportType || "إغلاق طلب الصيانة").includes("إغلاق")).length;
+      document.getElementById("statMissedVisits").textContent = missedVisits.length;
+    }
+
+    function renderReportsTable() {
+      const tbody = document.getElementById("reportsTableBody");
+      const searchVal = (document.getElementById("searchInput")?.value || "").trim();
+
+      if (!searchVal) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-400">أدخل رقم حساب تم العمل عليه في السابق لعرض البيانات</td></tr>`;
+        return;
+      }
+
+      if (visibleReports.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-amber-700 font-bold">لا توجد تقارير مطابقة لرقم الحساب أو اليوم أو نوع التقرير المختار</td></tr>`;
+        return;
+      }
+
+      const canAddFeedback = currentUser && ["admin", "supervisor", "manager"].includes(currentUser.role);
+
+      tbody.innerHTML = visibleReports.map(r => {
+        const isAudit = (r.reportType || "") === "أوديت";
+        const typeSummary = isAudit
+          ? `<div class="text-xs text-indigo-950 font-bold">${r.auditResult || r.status || "-"}</div><div class="text-[11px] text-gray-600">${r.auditSerialCheck || ""} ${r.auditNote ? "| " + r.auditNote : ""}</div>`
+          : `<div class="text-xs text-emerald-950 font-bold">${r.status || "-"} (${r.faultType || "-"})</div><div class="text-[11px] text-gray-600">${r.closureAction || ""} ${r.replacementSerial ? "| بديل: " + r.replacementSerial : ""}</div>`;
+
+        return `
+          <tr class="hover:bg-blue-50/40 transition">
+            <td class="p-3 whitespace-nowrap">
+              <div class="font-bold text-gray-800">${r.isoDate || r.dateStr || "-"}</div>
+              <div class="text-xs text-gray-400">${r.timeStr || ""}</div>
+            </td>
+            <td class="p-3 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${isAudit ? "bg-indigo-100 text-indigo-900" : "bg-emerald-100 text-emerald-900"}">
+                ${r.reportType || "إغلاق طلب الصيانة"}
+              </span>
+            </td>
+            <td class="p-3">
+              <div class="font-bold text-blue-900">${r.sector || "-"}</div>
+              <div class="text-xs text-gray-500">${r.center || ""}</div>
+            </td>
+            <td class="p-3">
+              <div class="font-bold">${r.merchantName || "-"}</div>
+              <div class="text-xs text-gray-500">حساب: ${r.merchantCode || "-"} | ${r.merchantPhone || ""}</div>
+            </td>
+            <td class="p-3">
+              <div class="font-bold text-gray-700">${r.terminalModel || "-"}</div>
+              <div class="text-xs font-mono text-gray-500">${r.serialNumber || "-"}</div>
+            </td>
+            <td class="p-3">
+              ${typeSummary}
+              <div class="text-xs text-gray-700 mt-1"><b>فيد باك المشرف:</b> ${r.supervisorFeedback || r.notes || "-"}</div>
+            </td>
+            <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
+              <button onclick='openWhatsAppReport(${JSON.stringify(r).replace(/'/g, "&apos;")})' title="إرسال واتساب"
+                class="p-2 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
+                <i class="fa-brands fa-whatsapp"></i>
+              </button>
+              ${canAddFeedback ? `
+                <button onclick="addSupervisorFeedback('${r.id}')" title="إضافة فيد باك المشرف"
+                  class="p-2 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200">
+                  <i class="fa-solid fa-comment-dots"></i>
+                </button>
+              ` : ""}
+              ${currentUser && ["admin", "manager"].includes(currentUser.role) ? `
+                <button onclick="deleteReport('${r.id}')" title="حذف التقرير"
+                  class="p-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              ` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function addSupervisorFeedback(id) {
+      const target = masterReports.find(r => r.id === id || r.localKey === id);
+      const feedback = prompt("اكتب فيد باك المشرف لهذا التقرير:", target?.supervisorFeedback || "");
+      if (feedback === null) return;
+
+      const updatedLocal = loadLocalReports().map(r =>
+        (r.id === id || r.localKey === id) ? { ...r, supervisorFeedback: feedback.trim() } : r
+      );
+      saveLocalReports(updatedLocal);
+      masterReports = masterReports.map(r =>
+        (r.id === id || r.localKey === id) ? { ...r, supervisorFeedback: feedback.trim() } : r
+      );
+      refreshVisibleReports();
+
+      try {
+        await db.collection("maintenance_reports").doc(id).update({ supervisorFeedback: feedback.trim() });
+      } catch {}
+    }
+
+    async function deleteReport(id) {
+      if (!confirm("هل أنت متأكد من حذف هذا التقرير نهائياً؟")) return;
+      const updatedLocal = loadLocalReports().filter(r => r.id !== id && r.localKey !== id);
+      saveLocalReports(updatedLocal);
+      masterReports = masterReports.filter(r => r.id !== id && r.localKey !== id);
+      refreshVisibleReports();
+      try {
+        await db.collection("maintenance_reports").doc(id).delete();
+      } catch {}
+    }
+
+    function mergeMissedVisits(cloudList) {
+      const map = new Map();
+      [...cloudList, ...loadLocalMissedVisits()].forEach(v => {
+        const key = v.id || v.localKey;
+        if (key && !map.has(key)) map.set(key, { ...v, id: key });
+      });
+      missedVisits = Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      saveLocalMissedVisits(missedVisits);
+      updateStats();
+      renderMissedVisitsTable();
+    }
+
+    function listenToMissedVisits() {
+      db.collection("missed_visits")
+        .orderBy("timestamp", "desc")
+        .onSnapshot((snapshot) => {
+          const cloudList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          mergeMissedVisits(cloudList);
+        }, () => {
+          mergeMissedVisits([]);
+        });
+    }
+
+    document.getElementById("missedVisitForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const repCode = document.getElementById("missedVisitRep").value;
+      const repObj = allUsers.find(u => u.code === repCode);
+      const ts = Date.now();
+      const payload = {
+        localKey: `missed_${ts}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: ts,
+        isoDate: document.getElementById("missedVisitDate").value,
+        repCode,
+        repName: repObj ? repObj.name : repCode,
+        merchantCode: document.getElementById("missedMerchantCode").value.trim(),
+        merchantName: document.getElementById("missedMerchantName").value.trim(),
+        reason: document.getElementById("missedReason").value,
+        location: document.getElementById("missedLocation").value.trim(),
+        notes: document.getElementById("missedNotes").value.trim(),
+        supervisorName: currentUser.name
+      };
+
+      const nextLocal = [{ ...payload, id: payload.localKey }, ...loadLocalMissedVisits()];
+      saveLocalMissedVisits(nextLocal);
+      mergeMissedVisits([]);
+
+      try {
+        await db.collection("missed_visits").doc(payload.localKey).set(payload);
+      } catch {}
+
+      const keepDate = payload.isoDate;
+      document.getElementById("missedVisitForm").reset();
+      document.getElementById("missedVisitDate").value = keepDate;
+      alert("✅ تم تسجيل الزيارة التي لم تتم!");
+    });
+
+    function renderMissedVisitsTable() {
+      const tbody = document.getElementById("missedVisitsTableBody");
+      if (!tbody) return;
+      if (missedVisits.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-400">لا توجد زيارات لم تتم مسجلة حتى الآن</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = missedVisits.map(v => `
+        <tr class="hover:bg-rose-50/40 transition">
+          <td class="p-3 whitespace-nowrap font-bold">${v.isoDate || "-"}</td>
+          <td class="p-3 font-bold text-blue-900">${v.repName || v.repCode || "-"}</td>
+          <td class="p-3">
+            <div class="font-bold">${v.merchantName || "-"}</div>
+            <div class="text-xs text-gray-500">حساب: ${v.merchantCode || "-"} ${v.location ? "| " + v.location : ""}</div>
+          </td>
+          <td class="p-3"><span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-900">${v.reason || "-"}</span></td>
+          <td class="p-3 text-xs text-gray-700">${v.notes || "-"}</td>
+          <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
+            <button onclick='sendSingleMissedVisitWhatsApp(${JSON.stringify(v).replace(/'/g, "&apos;")})' title="إرسال واتساب"
+              class="p-2 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
+              <i class="fa-brands fa-whatsapp"></i>
+            </button>
+            <button onclick="deleteMissedVisit('${v.id}')" title="حذف"
+              class="p-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function sendSingleMissedVisitWhatsApp(v) {
+      const msg = `*زيارة لم تتم - متابعة المشرف* 🚫
+📅 اليوم: ${v.isoDate}
+👷 المندوب: ${v.repName} (${v.repCode})
+🏪 التاجر: ${v.merchantName} (حساب: ${v.merchantCode})
+📍 الموقع: ${v.location || "-"}
+⚠️ السبب: ${v.reason}
+📝 ملاحظات: ${v.notes || "-"}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    function sendMissedVisitsSummaryWhatsApp() {
+      const selectedDay = document.getElementById("missedVisitDate")?.value || "";
+      const list = selectedDay ? missedVisits.filter(v => v.isoDate === selectedDay) : missedVisits;
+      if (list.length === 0) {
+        alert("لا توجد زيارات لم تتم لليوم المحدد.");
+        return;
+      }
+      const lines = list.map((v, i) =>
+        `${i + 1}) حساب ${v.merchantCode} - ${v.merchantName} | المندوب: ${v.repName} | السبب: ${v.reason}${v.notes ? " (" + v.notes + ")" : ""}`
+      ).join("\n");
+      const msg = `*بيان الزيارات التي لم تتم (${selectedDay || "الكل"})* 🚫\n${lines}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    async function deleteMissedVisit(id) {
+      const nextLocal = loadLocalMissedVisits().filter(v => v.id !== id && v.localKey !== id);
+      saveLocalMissedVisits(nextLocal);
+      missedVisits = missedVisits.filter(v => v.id !== id && v.localKey !== id);
+      updateStats();
+      renderMissedVisitsTable();
+      try {
+        await db.collection("missed_visits").doc(id).delete();
+      } catch {}
+    }
+
+    function exportMissedVisitsExcel() {
+      if (missedVisits.length === 0) {
+        alert("لا توجد زيارات لم تتم لتصديرها.");
+        return;
+      }
+      const rows = missedVisits.map((v, i) => ({
+        "م": i + 1,
+        "اليوم": v.isoDate,
+        "المندوب": v.repName,
+        "كود المندوب": v.repCode,
+        "رقم الحساب": v.merchantCode,
+        "اسم التاجر": v.merchantName,
+        "الموقع": v.location || "",
+        "سبب عدم إتمام الزيارة": v.reason,
+        "ملاحظات المشرف": v.notes || ""
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = Array.from({ length: 9 }, () => ({ wch: 22 }));
+      const wb = XLSX.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.utils.book_append_sheet(wb, ws, "الزيارات التي لم تتم");
+      XLSX.writeFile(wb, `الزيارات_التي_لم_تتم.xlsx`);
+    }
+
+    // الأدمن يضيف عضو ويحدد دوره أو يغير دور أي عضو قائم
+    document.getElementById("addUserForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (currentUser?.role !== "admin") return;
+
+      const code = document.getElementById("newUserCode").value.trim().toUpperCase();
+      if (code === ADMIN_ACCOUNT.code) {
+        alert("لا يمكن تعديل حساب الأدمن الرئيسي من هنا.");
+        return;
+      }
+
+      const newUser = {
+        name: document.getElementById("newUserName").value.trim(),
+        code,
+        pin: document.getElementById("newUserPin").value.trim(),
+        role: document.getElementById("newUserRole").value
+      };
+
+      const nextUsers = [...loadLocalUsers().filter(u => u.code !== code), newUser];
+      saveLocalUsers(nextUsers);
+      mergeUsersList([]);
+
+      try {
+        await db.collection("users").doc(code).set(newUser);
+      } catch {}
+
+      document.getElementById("addUserForm").reset();
+      alert("✅ تم إضافة العضو وتحديد دوره بنجاح!");
+    });
+
+    async function adminChangeUserRole(code, newRole) {
+      if (currentUser?.role !== "admin" || code === ADMIN_ACCOUNT.code) return;
+
+      const nextUsers = loadLocalUsers().map(u => u.code === code ? { ...u, role: newRole } : u);
+      saveLocalUsers(nextUsers);
+      mergeUsersList([]);
+
+      try {
+        await db.collection("users").doc(code).update({ role: newRole });
+      } catch {}
+    }
+
+    function renderTeamTable() {
+      const tbody = document.getElementById("teamTableBody");
+      if (!tbody) return;
+
+      const roleLabel = {
+        admin: "أدمن",
+        manager: "مدير منطقة",
+        supervisor: "مشرف",
+        rep: "مندوب"
+      };
+
+      tbody.innerHTML = allUsers.map(u => {
+        const isAdminRow = u.code === ADMIN_ACCOUNT.code;
+        return `
+          <tr>
+            <td class="p-3 font-bold">${u.name}</td>
+            <td class="p-3 font-mono text-xs">${u.code}</td>
+            <td class="p-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100">${roleLabel[u.role] || "مندوب"}</span></td>
+            <td class="p-3">
+              ${isAdminRow ? `<span class="text-xs text-red-700 font-bold">صلاحية الأدمن الرئيسية</span>` : `
+                <select onchange="adminChangeUserRole('${u.code}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-bold bg-white">
+                  <option value="rep" ${u.role === "rep" ? "selected" : ""}>مندوب</option>
+                  <option value="supervisor" ${u.role === "supervisor" ? "selected" : ""}>مشرف</option>
+                  <option value="manager" ${u.role === "manager" ? "selected" : ""}>مدير منطقة</option>
+                </select>
+              `}
+            </td>
+            <td class="p-3">
+              ${!isAdminRow && currentUser?.role === "admin" ? `
+                <button onclick="deleteUser('${u.code}')" class="text-red-600 hover:underline text-xs font-bold">حذف</button>
+              ` : "-"}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function deleteUser(code) {
+      if (currentUser?.role !== "admin" || code === ADMIN_ACCOUNT.code) return;
+      const nextUsers = loadLocalUsers().filter(u => u.code !== code);
+      saveLocalUsers(nextUsers);
+      mergeUsersList([]);
+      try {
+        await db.collection("users").doc(code).delete();
+      } catch {}
+    }
+
+    function exportSupervisorFeedbackExcel() {
+      if (!currentUser || !["admin", "supervisor", "manager"].includes(currentUser.role)) {
+        alert("هذه الصلاحية متاحة للأدمن والمشرف ومدير المنطقة فقط.");
+        return;
+      }
+
+      const selectedRep = document.getElementById("filterRepSelect")?.value || "ALL";
+      const selectedType = document.getElementById("filterReportType")?.value || "ALL";
+      const selectedDay = document.getElementById("filterReportDate")?.value || "";
+      const accountFilter = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+
+      let exportList = getUserScopedPool();
+      if (selectedRep !== "ALL") exportList = exportList.filter(r => r.createdByCode === selectedRep);
+      if (accountFilter) exportList = exportList.filter(r => (r.merchantCode || "").trim().toLowerCase() === accountFilter);
+      if (selectedType !== "ALL") exportList = exportList.filter(r => (r.reportType || "إغلاق طلب الصيانة") === selectedType);
+      if (selectedDay) exportList = exportList.filter(r => (r.isoDate || "") === selectedDay);
+
+      if (exportList.length === 0) {
+        alert("لا توجد تقارير مطابقة للمندوب أو اليوم أو نوع التقرير المختار.");
+        return;
+      }
+
+      const rows = exportList.map((r, idx) => {
+        const baseRow = {
+          "م": idx + 1,
+          "اليوم": r.isoDate || r.dateStr,
+          "نوع التقرير": r.reportType || "إغلاق طلب الصيانة",
+          "اسم المندوب": r.createdByName,
+          "كود المندوب": r.createdByCode,
+          "القطاع": r.sector,
+          "المركز": r.center,
+          "رقم الحساب": r.merchantCode,
+          "اسم التاجر": r.merchantName,
+          "موبايل التاجر": r.merchantPhone,
+          "موديل الماكينة": r.terminalModel,
+          "السيريال نمبر": r.serialNumber
+        };
+
+        if (selectedType === "أوديت") {
+          return {
+            ...baseRow,
+            "نتيجة الأوديت": r.auditResult || r.status || "",
+            "مطابقة السيريال والملحقات": r.auditSerialCheck || "",
+            "ملاحظة الأوديت": r.auditNote || "",
+            "فيد باك المشرف": r.supervisorFeedback || "",
+            "ملاحظات إضافية": r.notes || ""
+          };
+        }
+
+        if (selectedType === "إغلاق طلب الصيانة") {
+          return {
+            ...baseRow,
+            "نوع العطل": r.faultType || "",
+            "حالة الإغلاق": r.status || "",
+            "إجراء الإغلاق الفني": r.closureAction || "",
+            "سيريال بديل / مسحوب": r.replacementSerial || "",
+            "فيد باك المشرف": r.supervisorFeedback || "",
+            "ملاحظات إضافية": r.notes || ""
+          };
+        }
+
+        return {
+          ...baseRow,
+          "الحالة / النتيجة": r.status || "",
+          "تفاصيل الأوديت": r.auditResult ? `${r.auditResult} - ${r.auditSerialCheck || ""}` : "",
+          "تفاصيل إغلاق الصيانة": r.faultType ? `${r.faultType} - ${r.closureAction || ""}` : "",
+          "فيد باك المشرف": r.supervisorFeedback || "",
+          "ملاحظات إضافية": r.notes || ""
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = Array.from({ length: Object.keys(rows[0] || {}).length }, () => ({ wch: 20 }));
+
+      const wb = XLSX.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.utils.book_append_sheet(wb, ws, selectedType === "ALL" ? "فيد باك التقارير" : selectedType.slice(0, 28));
+
+      const repPart = selectedRep === "ALL" ? "جميع_المناديب" : selectedRep;
+      const typePart = selectedType === "ALL" ? "الكل" : selectedType.replace(/\s+/g, "_");
+      const dayPart = selectedDay || "كل_الأيام";
+      XLSX.writeFile(wb, `تقرير_${typePart}_${repPart}_${dayPart}.xlsx`);
+    }
+
+    function switchTab(tab) {
+      ["tabNewReport", "tabReportsList", "tabMissedVisits", "tabTeamManage"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      ["tabBtnNewReport", "tabBtnReportsList", "tabBtnMissedVisits", "tabBtnTeamManage"].forEach(id => {
+        const btn = document.getElementById(id);
+        btn.classList.remove("bg-blue-700", "text-white", "shadow");
+        btn.classList.add("bg-white", "border", "border-gray-200");
+      });
+
+      const mapIds = {
+        newReport: ["tabNewReport", "tabBtnNewReport"],
+        reportsList: ["tabReportsList", "tabBtnReportsList"],
+        missedVisits: ["tabMissedVisits", "tabBtnMissedVisits"],
+        teamManage: ["tabTeamManage", "tabBtnTeamManage"]
+      };
+      const [secId, btnId] = mapIds[tab] || mapIds.newReport;
+      document.getElementById(secId).classList.remove("hidden");
+      const activeBtn = document.getElementById(btnId);
+      activeBtn.classList.remove("bg-white", "border", "border-gray-200");
+      activeBtn.classList.add("bg-blue-700", "text-white", "shadow");
+    }
+
+    window.addEventListener("online", () => {
+      document.getElementById("syncStatus").innerHTML = '<i class="fa-solid fa-cloud-check"></i> <span class="hidden sm:inline">متصل بالسحابة</span>';
+    });
+    window.addEventListener("offline", () => {
+      document.getElementById("syncStatus").innerHTML = '<i class="fa-solid fa-wifi-slash"></i> <span class="hidden sm:inline">وضع أوفلاين (حفظ محلي)</span>';
+    });
+
+    const savedSession = localStorage.getItem("fawry_session_user");
+    if (savedSession) {
+      currentUser = JSON.parse(savedSession);
+      initAppForUser();
+    }
+  </script>
+</body>
+</html>
