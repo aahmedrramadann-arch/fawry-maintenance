@@ -284,7 +284,7 @@
             </div>
           </div>
 
-          <div class="sm:col-span-2">
+          <div>
             <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع الشيت <span class="text-red-500">*</span></label>
             <div class="relative">
               <i class="fa-solid fa-file-lines absolute right-3.5 top-3.5 text-slate-400"></i>
@@ -298,18 +298,17 @@
             </div>
           </div>
 
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">حالة الماكينة بعد الزيارة</label>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">حالة الربليس <span class="text-red-500">*</span></label>
             <div class="relative">
-              <i class="fa-solid fa-circle-check absolute right-3.5 top-3.5 text-emerald-600"></i>
-              <select id="visitStatus" onchange="handleVisitStatusChange()"
+              <i class="fa-solid fa-repeat absolute right-3.5 top-3.5 text-amber-600"></i>
+              <select id="replaceStatus" onchange="handleReplaceStatusChange()"
                 class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition">
-                <option value="تم الإصلاح وتعمل بكفاءة ✅">تم الإصلاح وتعمل بكفاءة ✅</option>
-                <option value="تم عمل ربليس 🔄">تم عمل ربليس 🔄</option>
-                <option value="سفر الجهاز 🚚">سفر الجهاز 🚚</option>
-                <option value="راجعة من الصيانة وتسليمها للعميل 📦">راجعة من الصيانة وتسليمها للعميل 📦</option>
-                <option value="تحتاج متابعة / قطع غيار ⏳">تحتاج متابعة / قطع غيار ⏳</option>
-                <option value="المحل مغلق / تعذر الوصول ⚠️">المحل مغلق / تعذر الوصول ⚠️</option>
+                <option value="لم يتم اختيار حالة الربليس">-- اختر حالة الربليس --</option>
+                <option value="تم ربليس الجهاز">تم ربليس الجهاز</option>
+                <option value="لا يوجد جهاز ربليس متوفر">لا يوجد جهاز ربليس متوفر</option>
+                <option value="الجهاز غير مصنف للربليس">الجهاز غير مصنف للربليس</option>
+                <option value="يوجد جهاز فوري اخر لدي العميل">يوجد جهاز فوري اخر لدي العميل</option>
               </select>
             </div>
           </div>
@@ -323,6 +322,33 @@
               <i class="fa-solid fa-barcode absolute right-3.5 top-3.5 text-amber-600"></i>
               <input type="text" id="replaceSerial" placeholder="أدخل السيريال الجديد للماكينة المستبدلة" oninput="updatePreview()"
                 class="w-full pr-10 pl-3 py-2.5 bg-white border border-amber-400 rounded-xl text-sm font-mono focus:border-fawryBlue focus:ring-2 focus:ring-amber-200 outline-none transition" />
+            </div>
+          </div>
+
+          <div id="otherMachineSerialContainer" class="sm:col-span-2 hidden bg-blue-50/90 border-2 border-blue-300 rounded-2xl p-3.5 transition-all">
+            <label class="block text-xs font-extrabold text-fawryDark mb-1.5 flex items-center gap-1.5">
+              <i class="fa-solid fa-id-card text-fawryBlue"></i>
+              <span>رقم حساب الجهاز الآخر لدى العميل <span class="text-red-500">*</span></span>
+            </label>
+            <div class="relative">
+              <i class="fa-solid fa-hashtag absolute right-3.5 top-3.5 text-fawryBlue"></i>
+              <input type="text" id="otherMachineAccount" placeholder="أدخل رقم حساب الجهاز الآخر الموجود لدى العميل" oninput="updatePreview()"
+                class="w-full pr-10 pl-3 py-2.5 bg-white border border-blue-400 rounded-xl text-sm font-mono focus:border-fawryBlue focus:ring-2 focus:ring-blue-200 outline-none transition" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">حالة الماكينة بعد الزيارة</label>
+            <div class="relative">
+              <i class="fa-solid fa-circle-check absolute right-3.5 top-3.5 text-emerald-600"></i>
+              <select id="visitStatus" onchange="updatePreview()"
+                class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition">
+                <option value="تم الإصلاح وتعمل بكفاءة ✅">تم الإصلاح وتعمل بكفاءة ✅</option>
+                <option value="سفر الجهاز 🚚">سفر الجهاز 🚚</option>
+                <option value="راجعة من الصيانة وتسليمها للعميل 📦">راجعة من الصيانة وتسليمها للعميل 📦</option>
+                <option value="تحتاج متابعة / قطع غيار ⏳">تحتاج متابعة / قطع غيار ⏳</option>
+                <option value="المحل مغلق / تعذر الوصول ⚠️">المحل مغلق / تعذر الوصول ⚠️</option>
+              </select>
             </div>
           </div>
 
@@ -482,7 +508,7 @@
 
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3 text-slate-400"></i>
-          <input type="text" id="searchHistoryInput" placeholder="ابحث باسم التاجر، تليفون التاجر، السيريال، سيريال الربليس، رقم التقرير، الفني، أو HR ID..." oninput="renderHistory()"
+          <input type="text" id="searchHistoryInput" placeholder="ابحث باسم التاجر، تليفون التاجر، السيريال، حالة الربليس، رقم التقرير، الفني، أو HR ID..." oninput="renderHistory()"
             class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:border-fawryBlue outline-none transition" />
         </div>
       </div>
@@ -643,6 +669,7 @@
       loadCreatorRights();
       renderFaultChips();
       generateNewReportId();
+      handleReplaceStatusChange();
       updatePreview();
       updateHistoryBadge();
     });
@@ -747,18 +774,30 @@
       updatePreview();
     }
 
-    function handleVisitStatusChange() {
-      const statusEl = document.getElementById('visitStatus');
-      const container = document.getElementById('replaceSerialContainer');
+    function handleReplaceStatusChange() {
+      const statusEl = document.getElementById('replaceStatus');
+      const replaceContainer = document.getElementById('replaceSerialContainer');
       const replaceInput = document.getElementById('replaceSerial');
-      if (!statusEl || !container || !replaceInput) return;
+      const otherContainer = document.getElementById('otherMachineSerialContainer');
+      const otherInput = document.getElementById('otherMachineAccount');
+      if (!statusEl) return;
 
-      if (statusEl.value === 'تم عمل ربليس 🔄') {
-        container.classList.remove('hidden');
+      const val = statusEl.value;
+
+      if (val === 'تم ربليس الجهاز') {
+        replaceContainer?.classList.remove('hidden');
       } else {
-        container.classList.add('hidden');
-        replaceInput.value = '';
+        replaceContainer?.classList.add('hidden');
+        if (replaceInput) replaceInput.value = '';
       }
+
+      if (val === 'يوجد جهاز فوري اخر لدي العميل') {
+        otherContainer?.classList.remove('hidden');
+      } else {
+        otherContainer?.classList.add('hidden');
+        if (otherInput) otherInput.value = '';
+      }
+
       updatePreview();
     }
 
@@ -807,8 +846,10 @@
       const serialNumber = document.getElementById('serialNumber')?.value.trim() || 'غير محدد';
       const machineDepartment = document.getElementById('machineDepartment')?.value || 'تأمين رتيل';
       const sheetType = document.getElementById('sheetType')?.value || 'same day';
-      const visitStatus = document.getElementById('visitStatus')?.value || 'تم الإصلاح وتعمل بكفاءة ✅';
+      const replaceStatus = document.getElementById('replaceStatus')?.value || 'لم يتم اختيار حالة الربليس';
       const replaceSerial = document.getElementById('replaceSerial')?.value.trim() || '';
+      const otherMachineAccount = document.getElementById('otherMachineAccount')?.value.trim() || '';
+      const visitStatus = document.getElementById('visitStatus')?.value || 'تم الإصلاح وتعمل بكفاءة ✅';
       const notes = document.getElementById('visitNotes')?.value.trim() || '';
       const faultsText = selectedFaults.length > 0 ? selectedFaults.join(' + ') : 'لم يتم التحديد';
       const photosCount = [capturedPhotos.machine, capturedPhotos.receipt, capturedPhotos.extra].filter(Boolean).length;
@@ -829,10 +870,18 @@
         `🏢 *نوع قسم الجهاز:* ${machineDepartment}`,
         `📋 *نوع الشيت:* ${sheetType}`,
         `📟 *السيريال (Serial):* ${serialNumber}`,
+        `🔄 *حالة الربليس:* ${replaceStatus}`
+      );
+      if (replaceStatus === 'تم ربليس الجهاز' && replaceSerial) {
+        lines.push(`🆕 *سيريال ماكينة الربليس:* ${replaceSerial}`);
+      }
+      if (replaceStatus === 'يوجد جهاز فوري اخر لدي العميل' && otherMachineAccount) {
+        lines.push(`🔢 *رقم حساب الجهاز الآخر لدى العميل:* ${otherMachineAccount}`);
+      }
+      lines.push(
         `🔧 *نوع الزيارة / العطل:* ${faultsText}`,
         `📌 *حالة الماكينة:* ${visitStatus}`
       );
-      if (visitStatus === 'تم عمل ربليس 🔄' && replaceSerial) lines.push(`🔄 *سيريال ماكينة الربليس:* ${replaceSerial}`);
       if (notes) lines.push(`📝 *ملاحظات:* ${notes}`);
       lines.push(`📸 *الصور المرفقة:* ${photosCount} صورة`);
       return lines.join('\n');
@@ -853,8 +902,10 @@
       const serialNumber = document.getElementById('serialNumber')?.value.trim() || 'غير محدد';
       const machineDepartment = document.getElementById('machineDepartment')?.value || '';
       const sheetType = document.getElementById('sheetType')?.value || '';
-      const visitStatus = document.getElementById('visitStatus')?.value || '';
+      const replaceStatus = document.getElementById('replaceStatus')?.value || 'لم يتم اختيار حالة الربليس';
       const replaceSerial = document.getElementById('replaceSerial')?.value.trim() || '';
+      const otherMachineAccount = document.getElementById('otherMachineAccount')?.value.trim() || '';
+      const visitStatus = document.getElementById('visitStatus')?.value || '';
       const notes = document.getElementById('visitNotes')?.value.trim() || '';
       const reportText = buildReportMessage();
 
@@ -863,8 +914,10 @@
         timestamp: new Date().toLocaleString('ar-EG'),
         techName, techHrId, merchantName, merchantPhone, merchantCode,
         machineModel, machineDepartment, sheetType, serialNumber,
+        replaceStatus,
+        replaceSerial: replaceStatus === 'تم ربليس الجهاز' ? replaceSerial : '',
+        otherMachineAccount: replaceStatus === 'يوجد جهاز فوري اخر لدي العميل' ? otherMachineAccount : '',
         faults: [...selectedFaults], visitStatus,
-        replaceSerial: visitStatus === 'تم عمل ربليس 🔄' ? replaceSerial : '',
         notes,
         photos: {
           machine: capturedPhotos.machine ? capturedPhotos.machine.dataUrl : null,
@@ -927,7 +980,8 @@
       const reports = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || '[]');
       const filtered = reports.filter(r => !query || [
         r.id, r.techName, r.techHrId, r.merchantName, r.merchantPhone, r.merchantCode,
-        r.machineModel, r.machineDepartment, r.sheetType, r.serialNumber, r.replaceSerial,
+        r.machineModel, r.machineDepartment, r.sheetType, r.serialNumber,
+        r.replaceStatus, r.replaceSerial, r.otherMachineAccount, r.otherMachineSerial,
         r.visitStatus, (r.faults || []).join(' ')
       ].join(' ').toLowerCase().includes(query));
 
@@ -938,6 +992,7 @@
 
       container.innerHTML = filtered.map((r) => {
         const faultsStr = (r.faults || []).join(' + ') || 'غير محدد';
+        const otherAccountVal = r.otherMachineAccount || r.otherMachineSerial || '';
         const thumbs = [r.photos?.machine, r.photos?.receipt, r.photos?.extra].filter(Boolean);
         return `
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
@@ -955,7 +1010,9 @@
               <div><strong>الماكينة:</strong> ${r.machineModel} | <span class="font-mono">${r.serialNumber}</span></div>
               <div><strong>قسم الجهاز:</strong> ${r.machineDepartment || '-'}</div>
               <div><strong>نوع الشيت:</strong> ${r.sheetType || '-'}</div>
+              <div class="sm:col-span-2"><strong>حالة الربليس:</strong> ${r.replaceStatus || '-'}</div>
               ${r.replaceSerial ? `<div class="sm:col-span-2 text-amber-800 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200"><strong>🔄 سيريال ماكينة الربليس:</strong> <span class="font-mono font-bold">${r.replaceSerial}</span></div>` : ''}
+              ${otherAccountVal ? `<div class="sm:col-span-2 text-fawryDark bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200"><strong>🔢 رقم حساب الجهاز الآخر لدى العميل:</strong> <span class="font-mono font-bold">${otherAccountVal}</span></div>` : ''}
               <div class="sm:col-span-2"><strong>الأعطال:</strong> ${faultsStr}</div>
             </div>
             ${thumbs.length > 0 ? `<div class="flex gap-2 pt-1">${thumbs.map((src, i) => `<img src="${src}" onclick="openImageViewer('${src}', '${r.id} - صورة ${i + 1}')" class="w-16 h-16 rounded-xl object-cover border border-slate-200 cursor-pointer hover:opacity-90" />`).join('')}</div>` : ''}
@@ -977,15 +1034,17 @@
       const headers = [
         'رقم الزيارة', 'التاريخ والوقت', 'اسم الفني', 'الرقم الوظيفي HR ID',
         'اسم التاجر', 'رقم تليفون التاجر', 'كود التاجر MID', 'موديل الماكينة',
-        'نوع قسم الجهاز', 'نوع الشيت', 'السيريال', 'نوع الزيارة / العطل',
-        'حالة الماكينة', 'سيريال ماكينة الربليس', 'ملاحظات'
+        'نوع قسم الجهاز', 'نوع الشيت', 'السيريال', 'حالة الربليس',
+        'سيريال ماكينة الربليس', 'رقم حساب الجهاز الآخر لدى العميل',
+        'نوع الزيارة / العطل', 'حالة الماكينة', 'ملاحظات'
       ];
       const escapeCsv = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
       const rows = reports.map(r => [
         r.id, r.timestamp, r.techName, r.techHrId, r.merchantName,
         r.merchantPhone || '', r.merchantCode, r.machineModel,
         r.machineDepartment || '', r.sheetType || '', r.serialNumber,
-        (r.faults || []).join(' + '), r.visitStatus, r.replaceSerial || '', r.notes || ''
+        r.replaceStatus || '', r.replaceSerial || '', (r.otherMachineAccount || r.otherMachineSerial || ''),
+        (r.faults || []).join(' + '), r.visitStatus, r.notes || ''
       ].map(escapeCsv).join(','));
       const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\n');
       const creatorData = JSON.parse(localStorage.getItem(STORAGE_KEY_CREATOR) || '{}');
@@ -1156,13 +1215,15 @@
     }
 
     function resetForm(notify = false) {
-      ['merchantName', 'merchantPhone', 'merchantCode', 'serialNumber', 'replaceSerial', 'visitNotes'].forEach(id => {
+      ['merchantName', 'merchantPhone', 'merchantCode', 'serialNumber', 'replaceSerial', 'otherMachineAccount', 'visitNotes'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
+      const replaceStatusEl = document.getElementById('replaceStatus');
+      if (replaceStatusEl) replaceStatusEl.selectedIndex = 0;
+      handleReplaceStatusChange();
       const statusEl = document.getElementById('visitStatus');
       if (statusEl) statusEl.selectedIndex = 0;
-      handleVisitStatusChange();
       lastAutoFilledCode = '';
       document.getElementById('autoFillHint')?.classList.add('hidden');
       selectedFaults = [];
