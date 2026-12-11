@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="صيانة فوري" />
   <title>نظام صيانة ومتابعة فوري</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -58,11 +62,11 @@
     };
 
     const STORAGE_KEYS = {
-      session: "fawry_pos_session_v5",
-      users: "fawry_pos_users_v5",
-      reports: "fawry_pos_reports_v5",
-      alerts: "fawry_pos_alerts_v5",
-      feedbacks: "fawry_pos_feedbacks_v5"
+      session: "fawry_pos_session_v6",
+      users: "fawry_pos_users_v6",
+      reports: "fawry_pos_reports_v6",
+      alerts: "fawry_pos_alerts_v6",
+      feedbacks: "fawry_pos_feedbacks_v6"
     };
 
     const SHEET_TYPES = ["fast repair", "courier", "fawry plus", "same day"];
@@ -93,6 +97,8 @@
       "مشكلة اخري"
     ];
 
+    let deferredInstallPrompt = null;
+
     let state = {
       authMode: "login",
       loginCode: "",
@@ -110,6 +116,14 @@
       activeTab: "",
       reportType: "closure",
       showPreview: false,
+      supervisorPreviewReportId: null,
+      passwordModal: {
+        open: false,
+        currentPin: "",
+        newPin: "",
+        confirmPin: ""
+      },
+      lightboxImage: "",
       closureForm: {
         merchantAccount: "",
         serialNumber: "",
@@ -138,12 +152,14 @@
         repId: "",
         merchantAccount: "",
         merchantPhone: "",
+        sheetType: "same day",
         notes: ""
       },
       managerAlertForm: {
         supervisorId: "",
         merchantAccount: "",
         merchantPhone: "",
+        sheetType: "same day",
         notes: ""
       },
       searchQuery: "",
@@ -158,6 +174,120 @@
         error: ""
       }
     };
+
+    function getFawryLogoSvg(sizeClass = "w-14 h-14", showBadge = false) {
+      return `
+        <div class="relative inline-flex items-center justify-center ${sizeClass} rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 shadow-lg border border-amber-200/70 select-none">
+          <svg viewBox="0 0 120 120" class="w-4/5 h-4/5" xmlns="http://www.w3.org/2000/svg" aria-label="لوجو فوري">
+            <circle cx="60" cy="60" r="46" fill="#0f172a" />
+            <path d="M68 24L35 66h22l-6 30 33-42H62z" fill="#fbbf24" />
+            <circle cx="84" cy="34" r="6" fill="#38bdf8" />
+          </svg>
+          ${showBadge ? `<span class="sr-only">فوري</span>` : ""}
+        </div>
+      `;
+    }
+
+    function renderCopyrightFooter(darkTheme = false) {
+      return `
+        <footer class="w-full py-4 px-4 text-center ${darkTheme ? "text-blue-200/80 border-t border-white/10 mt-6" : "text-slate-500 border-t border-slate-200/80 bg-white/70 mt-auto"}">
+          <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-1.5 text-xs font-bold">
+            <span>نظام صيانة ومتابعة فوري</span>
+            <span class="hidden sm:inline">•</span>
+            <span>حفظ الحقوق</span>
+          </div>
+        </footer>
+      `;
+    }
+
+    function generateAppIconDataUrl() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+        <defs>
+          <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="55%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#ea580c"/>
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="116" fill="url(#bgGrad)"/>
+        <circle cx="256" cy="256" r="176" fill="#0f172a"/>
+        <path d="M292 108L148 286h94l-24 118 144-178h-94z" fill="#fbbf24"/>
+        <circle cx="362" cy="146" r="24" fill="#38bdf8"/>
+      </svg>`;
+      return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+    }
+
+    function setupPwaManifestAndServiceWorker() {
+      try {
+        const iconUrl = generateAppIconDataUrl();
+        const appleIcon = document.createElement("link");
+        appleIcon.rel = "apple-touch-icon";
+        appleIcon.href = iconUrl;
+        document.head.appendChild(appleIcon);
+
+        const manifest = {
+          name: "نظام صيانة ومتابعة فوري",
+          short_name: "صيانة فوري",
+          start_url: "./",
+          scope: "./",
+          display: "standalone",
+          orientation: "portrait-primary",
+          background_color: "#f1f5f9",
+          theme_color: "#0f172a",
+          lang: "ar",
+          dir: "rtl",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+            { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const manifestLink = document.createElement("link");
+        manifestLink.rel = "manifest";
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+          const swCode = `
+            const CACHE_NAME = 'fawry-pos-pwa-v1';
+            self.addEventListener('install', (event) => {
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (event) => {
+              if (event.request.method !== 'GET') return;
+              event.respondWith(
+                fetch(event.request).catch(() => caches.match(event.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: "application/javascript" });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (err) {
+        console.warn("PWA init notice:", err);
+      }
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      render();
+    });
+
+    async function installPwaApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice.catch(() => {});
+        deferredInstallPrompt = null;
+        render();
+      } else {
+        alert("لتثبيت التطبيق كبرنامج مستقل:\n• على أندرويد/ويندوز (Chrome / Edge): اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» من قائمة المتصفح.\n• على آيفون (Safari): اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».");
+      }
+    }
 
     function loadLocalState() {
       try {
@@ -178,7 +308,9 @@
 
         const savedSession = JSON.parse(localStorage.getItem(STORAGE_KEYS.session) || "null");
         if (savedSession) {
-          if (savedSession.code && savedSession.code.toLowerCase() === "fawry" && savedSession.pin === "same1999") {
+          if (savedSession.code && savedSession.code.toLowerCase() === "fawry") {
+            const masterPin = savedSession.pin || MASTER_ADMIN.pin;
+            MASTER_ADMIN.pin = masterPin;
             setAuthenticatedUser(MASTER_ADMIN, false);
           } else {
             const found = state.users.find(u => u.id === savedSession.id && u.status === "approved");
@@ -207,6 +339,7 @@
     function setAuthenticatedUser(user, resetTab = true) {
       state.currentUser = user;
       state.showPreview = false;
+      state.supervisorPreviewReportId = null;
       localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({ id: user.id, code: user.code, pin: user.pin }));
       if (resetTab || !state.activeTab) {
         state.activeTab = getDefaultTabForRole(user.role);
@@ -334,13 +467,17 @@
         const reps = getTeamRepsForSupervisor(user.id);
         const repIds = new Set(reps.map(r => r.id));
         const repCodes = new Set(reps.map(r => r.code));
-        return state.reports.filter(r => repIds.has(r.repId) || repCodes.has(r.repCode));
+        return state.reports.filter(r => repIds.has(r.repId) || repCodes.has(r.repCode) || r.supervisorId === user.id);
       }
       if (user.role === "manager") {
+        const sups = getSubordinateSupervisors(user.id);
+        const supIds = new Set(sups.map(s => s.id));
         const reps = getTeamRepsForManager(user.id);
         const repIds = new Set(reps.map(r => r.id));
         const repCodes = new Set(reps.map(r => r.code));
-        return state.reports.filter(r => repIds.has(r.repId) || repCodes.has(r.repCode));
+        return state.reports.filter(
+          r => repIds.has(r.repId) || repCodes.has(r.repCode) || supIds.has(r.supervisorId) || r.managerId === user.id
+        );
       }
       return [];
     }
@@ -370,10 +507,7 @@
     }
 
     function getVisibleFeedbacksForUser(user) {
-      if (!user || user.role === "admin") return [];
-      if (user.role === "rep") {
-        return state.feedbacks.filter(f => f.repId === user.id);
-      }
+      if (!user || user.role === "admin" || user.role === "rep") return [];
       if (user.role === "supervisor") {
         const reps = getTeamRepsForSupervisor(user.id);
         const repIds = new Set(reps.map(r => r.id));
@@ -399,7 +533,7 @@
         return;
       }
 
-      if (codeInput.toLowerCase() === "fawry" && pinInput === "same1999") {
+      if (codeInput.toLowerCase() === "fawry" && pinInput === String(MASTER_ADMIN.pin)) {
         setAuthenticatedUser(MASTER_ADMIN, true);
         state.loginCode = "";
         state.loginPin = "";
@@ -480,12 +614,70 @@
       state.currentUser = null;
       state.activeTab = "";
       state.showPreview = false;
+      state.supervisorPreviewReportId = null;
+      state.passwordModal.open = false;
       localStorage.removeItem(STORAGE_KEYS.session);
       if (msg) alert(msg);
       render();
     }
 
-    // دوال الأدمن فقط (اعتمادات، أدوار، كلمات سر، نقل تبعية - بدون تقارير أو فيدباك)
+    function openOwnPasswordModal() {
+      state.passwordModal = {
+        open: true,
+        currentPin: "",
+        newPin: "",
+        confirmPin: ""
+      };
+      render();
+    }
+
+    async function handleOwnPasswordChange(e) {
+      e.preventDefault();
+      const user = state.currentUser;
+      if (!user) return;
+
+      const cur = (state.passwordModal.currentPin || "").trim();
+      const next = (state.passwordModal.newPin || "").trim();
+      const conf = (state.passwordModal.confirmPin || "").trim();
+
+      if (cur !== String(user.pin)) {
+        alert("كلمة السر الحالية غير صحيحة.");
+        return;
+      }
+      if (!next || next.length < 4) {
+        alert("يرجى إدخال كلمة سر جديدة لا تقل عن 4 خانات.");
+        return;
+      }
+      if (next !== conf) {
+        alert("تأكيد كلمة السر الجديدة غير متطابق.");
+        return;
+      }
+
+      if (user.id === MASTER_ADMIN.id) {
+        MASTER_ADMIN.pin = next;
+        state.currentUser = MASTER_ADMIN;
+        localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({
+          id: MASTER_ADMIN.id,
+          code: MASTER_ADMIN.code,
+          pin: MASTER_ADMIN.pin
+        }));
+      } else {
+        const updated = { ...user, pin: next };
+        state.users = state.users.map(u => u.id === user.id ? updated : u);
+        state.currentUser = updated;
+        localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({
+          id: updated.id,
+          code: updated.code,
+          pin: updated.pin
+        }));
+        await cloudSave("users", updated.id, updated);
+      }
+
+      state.passwordModal = { open: false, currentPin: "", newPin: "", confirmPin: "" };
+      alert("تم تغيير كلمة السر الخاصة بحسابك بنجاح.");
+      render();
+    }
+
     async function approveAccount(userId) {
       const target = state.users.find(u => u.id === userId);
       if (!target) return;
@@ -550,12 +742,11 @@
       render();
     }
 
-    // معالجة الصور والكاميرا المباشرة
     function handlePhotoUpload(targetFormKey, files) {
       if (!files || !files.length) return;
       const readers = Array.from(files).map(file => new Promise((resolve) => {
         const reader = new FileReader();
-        reader.onload = () => resolve({ name: file.name, dataUrl: reader.result });
+        reader.onload = () => resolve({ name: file.name || "photo.jpg", dataUrl: reader.result });
         reader.readAsDataURL(file);
       }));
       Promise.all(readers).then((imgs) => {
@@ -631,7 +822,6 @@
       };
     }
 
-    // بناء رسائل الواتساب المنسقة (بيانات الموظف منفصلة عن بيانات العميل وعن بيانات الجهاز)
     function buildClosureWhatsAppText(rep, f) {
       const photoCount = (f.photos || []).length;
       const lines = [
@@ -742,7 +932,39 @@
       render();
     }
 
-    function openWhatsAppWithText(text) {
+    function dataUrlToFile(dataUrl, filename) {
+      const arr = dataUrl.split(",");
+      if (arr.length < 2) return null;
+      const mimeMatch = arr[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) {
+        u8arr[n] = bstr.charCodeAt(n);
+      }
+      return new File([u8arr], filename || "report_photo.jpg", { type: mime });
+    }
+
+    async function sendToWhatsAppWithPhotos(text, photos = []) {
+      const fileObjs = (photos || [])
+        .map((p, i) => dataUrlToFile(p.dataUrl, p.name || `photo_${i + 1}.jpg`))
+        .filter(Boolean);
+
+      if (fileObjs.length > 0 && navigator.canShare && navigator.share) {
+        try {
+          if (navigator.canShare({ files: fileObjs })) {
+            await navigator.share({
+              text,
+              files: fileObjs
+            });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
       const encoded = encodeURIComponent(text);
       window.open(`https://wa.me/?text=${encoded}`, "_blank", "noopener,noreferrer");
     }
@@ -756,6 +978,7 @@
       const isAudit = state.reportType === "audit";
       if (!isAudit) {
         const f = state.closureForm;
+        const photosCopy = [...(f.photos || [])];
         const whatsappText = buildClosureWhatsAppText(rep, f);
         const record = {
           id: "rep_" + Date.now(),
@@ -780,7 +1003,8 @@
           postMaintenanceStatus: f.postMaintenanceStatus,
           issueType: f.postMaintenanceStatus === "مشكلة قطع غيار" ? "لا يوجد (مشكلة قطع غيار)" : f.issueType,
           notes: f.notes.trim(),
-          photoCount: (f.photos || []).length,
+          photoCount: photosCopy.length,
+          photos: photosCopy,
           whatsappText
         };
 
@@ -804,10 +1028,11 @@
         };
         state.showPreview = false;
 
-        openWhatsAppWithText(whatsappText);
+        await sendToWhatsAppWithPhotos(whatsappText, photosCopy);
         render();
       } else {
         const f = state.auditForm;
+        const photosCopy = [...(f.photos || [])];
         const whatsappText = buildAuditWhatsAppText(rep, f);
         const record = {
           id: "aud_" + Date.now(),
@@ -826,7 +1051,8 @@
           sheetType: f.sheetType,
           deviceType: f.deviceType,
           notes: f.notes.trim(),
-          photoCount: (f.photos || []).length,
+          photoCount: photosCopy.length,
+          photos: photosCopy,
           whatsappText
         };
 
@@ -844,7 +1070,7 @@
         };
         state.showPreview = false;
 
-        openWhatsAppWithText(whatsappText);
+        await sendToWhatsAppWithPhotos(whatsappText, photosCopy);
         render();
       }
     }
@@ -863,6 +1089,7 @@
 
       const acc = (state.alertForm.merchantAccount || "").trim();
       const phone = (state.alertForm.merchantPhone || "").trim();
+      const sheetType = state.alertForm.sheetType || "same day";
       if (!acc || !phone) {
         alert("يرجى إدخال رقم الحساب ورقم تليفون التاجر.");
         return;
@@ -879,6 +1106,7 @@
         repCode: targetRep.code,
         merchantAccount: acc,
         merchantPhone: phone,
+        sheetType,
         notes: (state.alertForm.notes || "").trim(),
         dateStr: new Date().toLocaleDateString("ar-EG"),
         createdAt: Date.now()
@@ -891,6 +1119,7 @@
         "⚠️ تنبيه جهاز متأخر / لم يتم زيارته",
         "----------------------------------",
         `المندوب: ${targetRep.name} (${targetRep.code})`,
+        `نوع الشيت: ${sheetType}`,
         `رقم الحساب: ${acc}`,
         `رقم تليفون التاجر: ${phone}`
       ].join("\n");
@@ -899,7 +1128,7 @@
       state.alertForm.merchantPhone = "";
       state.alertForm.notes = "";
 
-      openWhatsAppWithText(waMsg);
+      await sendToWhatsAppWithPhotos(waMsg, []);
       render();
     }
 
@@ -917,6 +1146,7 @@
 
       const acc = (state.managerAlertForm.merchantAccount || "").trim();
       const phone = (state.managerAlertForm.merchantPhone || "").trim();
+      const sheetType = state.managerAlertForm.sheetType || "same day";
       if (!acc || !phone) {
         alert("يرجى إدخال رقم الحساب ورقم تليفون التاجر.");
         return;
@@ -933,6 +1163,7 @@
         supervisorCode: targetSup.code,
         merchantAccount: acc,
         merchantPhone: phone,
+        sheetType,
         notes: (state.managerAlertForm.notes || "").trim(),
         dateStr: new Date().toLocaleDateString("ar-EG"),
         createdAt: Date.now()
@@ -942,9 +1173,10 @@
       await cloudSave("missed_visits", alertItem.id, alertItem);
 
       const waMsg = [
-        "⚠️ تنبيه متابعة للمشرف | جهاز متأخر / لم يتم زيارته",
+        "⚠️ تنبيه متابعة للمشرف | جهاز متأخر / لم يتم زيارته من المندوب",
         "----------------------------------",
         `المشرف: ${targetSup.name} (${targetSup.code})`,
+        `نوع الشيت: ${sheetType}`,
         `رقم الحساب: ${acc}`,
         `رقم تليفون التاجر: ${phone}`
       ].join("\n");
@@ -953,8 +1185,44 @@
       state.managerAlertForm.merchantPhone = "";
       state.managerAlertForm.notes = "";
 
-      openWhatsAppWithText(waMsg);
+      await sendToWhatsAppWithPhotos(waMsg, []);
       render();
+    }
+
+    function getReportFormattedText(r) {
+      if (r.whatsappText) return r.whatsappText;
+      if (r.type === "audit") {
+        return buildAuditWhatsAppText(
+          { name: r.repName || "", code: r.repCode || "" },
+          {
+            merchantAccount: r.merchantAccount || "",
+            merchantPhone: r.merchantPhone || "",
+            serialNumber: r.serialNumber || "",
+            sheetType: r.sheetType || "",
+            deviceType: r.deviceType || "",
+            notes: r.notes || "",
+            photos: r.photos || []
+          }
+        );
+      }
+      return buildClosureWhatsAppText(
+        { name: r.repName || "", code: r.repCode || "" },
+        {
+          merchantAccount: r.merchantAccount || "",
+          merchantPhone: r.merchantPhone || "",
+          otherMerchantAccount: r.otherMerchantAccount || "",
+          serialNumber: r.serialNumber || "",
+          deviceModel: r.deviceModel || "",
+          departmentType: r.departmentType || "",
+          sheetType: r.sheetType || "",
+          replaceStatus: r.replaceStatus || "",
+          replaceSerial: r.replaceSerial || "",
+          postMaintenanceStatus: r.postMaintenanceStatus || "",
+          issueType: r.issueType || "",
+          notes: r.notes || "",
+          photos: r.photos || []
+        }
+      );
     }
 
     function exportReportsToExcel(rows, filename = "تقارير_صيانة_فوري.xlsx") {
@@ -979,7 +1247,7 @@
         "حالة الجهاز بعد الصيانة": r.postMaintenanceStatus || "",
         "نوع العطل": r.issueType || "",
         "الملاحظات": r.notes || "",
-        "عدد الصور": r.photoCount || 0
+        "عدد الصور": (r.photos && r.photos.length) || r.photoCount || 0
       }));
 
       const ws = XLSX.utils.json_to_sheet(exportData);
@@ -996,6 +1264,70 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function renderLightboxModal() {
+      if (!state.lightboxImage) return "";
+      return `
+        <div onclick="state.lightboxImage=''; render();" class="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
+          <div onclick="event.stopPropagation();" class="max-w-3xl w-full bg-slate-900 rounded-2xl p-4 space-y-3 border border-slate-700">
+            <div class="flex items-center justify-between text-white">
+              <span class="text-xs font-bold">عرض الصورة المرفقة</span>
+              <button type="button" onclick="state.lightboxImage=''; render();"
+                class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">إغلاق ×</button>
+            </div>
+            <div class="max-h-[75vh] overflow-auto flex justify-center">
+              <img src="${state.lightboxImage}" class="max-w-full rounded-xl object-contain" />
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPasswordModal() {
+      if (!state.passwordModal || !state.passwordModal.open) return "";
+      const pm = state.passwordModal;
+      return `
+        <div class="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 class="font-extrabold text-base text-slate-900">تغيير كلمة السر الخاصة بحسابي</h3>
+              <button type="button" onclick="state.passwordModal.open=false; render();"
+                class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">×</button>
+            </div>
+            <form onsubmit="handleOwnPasswordChange(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">كلمة السر الحالية *</label>
+                <input type="password" required value="${escapeHtml(pm.currentPin)}"
+                  oninput="state.passwordModal.currentPin = this.value"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">كلمة السر الجديدة *</label>
+                <input type="password" required value="${escapeHtml(pm.newPin)}"
+                  oninput="state.passwordModal.newPin = this.value"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">تأكيد كلمة السر الجديدة *</label>
+                <input type="password" required value="${escapeHtml(pm.confirmPin)}"
+                  oninput="state.passwordModal.confirmPin = this.value"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button type="submit"
+                  class="flex-1 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-sm">
+                  حفظ كلمة السر الجديدة
+                </button>
+                <button type="button" onclick="state.passwordModal.open=false; render();"
+                  class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">
+                  إلغاء
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
     }
 
     function renderCameraModal() {
@@ -1032,82 +1364,91 @@
 
     function renderAuthScreen() {
       return `
-        <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
-          <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
-            <div class="text-center space-y-2">
-              <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center text-2xl font-extrabold shadow">⚡</div>
-              <h1 class="text-2xl font-extrabold text-slate-900">نظام صيانة ومتابعة فوري</h1>
-              <p class="text-xs text-slate-500">تسجيل الدخول أو إنشاء حساب بانتظار اعتماد الإدارة</p>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
-              <button type="button" onclick="state.authMode='login'; render();"
-                class="py-2 rounded-lg text-sm font-bold transition ${state.authMode === 'login' ? 'bg-blue-700 text-white shadow' : 'text-slate-600'}">
-                تسجيل الدخول
-              </button>
-              <button type="button" onclick="state.authMode='register'; render();"
-                class="py-2 rounded-lg text-sm font-bold transition ${state.authMode === 'register' ? 'bg-blue-700 text-white shadow' : 'text-slate-600'}">
-                إنشاء حساب جديد
-              </button>
-            </div>
-
-            ${state.authMode === "login" ? `
-              <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
-                <div>
-                  <label class="block text-sm font-bold text-slate-700 mb-1">اسم المستخدم أو الرقم الوظيفي</label>
-                  <input type="text" required value="${escapeHtml(state.loginCode)}"
-                    oninput="state.loginCode = this.value"
-                    placeholder="أدخل الكود أو اسم المستخدم"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
+        <div class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+          <div class="flex-1 flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
+              <div class="text-center space-y-2">
+                <div class="flex justify-center">
+                  ${getFawryLogoSvg("w-16 h-16", true)}
                 </div>
-                <div>
-                  <label class="block text-sm font-bold text-slate-700 mb-1">كلمة السر</label>
-                  <input type="password" required value="${escapeHtml(state.loginPin)}"
-                    oninput="state.loginPin = this.value"
-                    placeholder="أدخل كلمة السر"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
-                </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold transition shadow">
-                  دخول للنظام ←
+                <h1 class="text-2xl font-extrabold text-slate-900">نظام صيانة ومتابعة فوري</h1>
+                <p class="text-xs text-slate-500">تسجيل الدخول أو إنشاء حساب بانتظار اعتماد الإدارة</p>
+                <button type="button" onclick="installPwaApp()"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                  📲 تثبيت التطبيق على الهاتف / ويندوز
                 </button>
-              </form>
-            ` : `
-              <form onsubmit="handleRegisterSubmit(event)" class="space-y-4">
-                <div>
-                  <label class="block text-sm font-bold text-slate-700 mb-1">الاسم الكامل</label>
-                  <input type="text" required value="${escapeHtml(state.regName)}"
-                    oninput="state.regName = this.value"
-                    placeholder="مثال: أحمد رمضان"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
-                </div>
-                <div>
-                  <label class="block text-sm font-bold text-slate-700 mb-1">الرقم الوظيفي / الكود</label>
-                  <input type="text" required value="${escapeHtml(state.regCode)}"
-                    oninput="state.regCode = this.value"
-                    placeholder="مثال: 24503"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
-                </div>
-                <div>
-                  <label class="block text-sm font-bold text-slate-700 mb-1">كلمة السر</label>
-                  <input type="password" required value="${escapeHtml(state.regPin)}"
-                    oninput="state.regPin = this.value"
-                    placeholder="اختر كلمة سر"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
-                </div>
-                <div>
-                  <label class="block text-sm font-bold text-slate-700 mb-1">الدور المطلوب (سيتم اعتماده وتأكيده من الأدمن)</label>
-                  <select onchange="state.regRole = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
-                    <option value="rep" ${state.regRole === "rep" ? "selected" : ""}>مندوب</option>
-                    <option value="supervisor" ${state.regRole === "supervisor" ? "selected" : ""}>مشرف</option>
-                    <option value="manager" ${state.regRole === "manager" ? "selected" : ""}>مدير منطقة</option>
-                  </select>
-                </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition shadow">
-                  إرسال طلب إنشاء الحساب
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+                <button type="button" onclick="state.authMode='login'; render();"
+                  class="py-2 rounded-lg text-sm font-bold transition ${state.authMode === 'login' ? 'bg-blue-700 text-white shadow' : 'text-slate-600'}">
+                  تسجيل الدخول
                 </button>
-              </form>
-            `}
+                <button type="button" onclick="state.authMode='register'; render();"
+                  class="py-2 rounded-lg text-sm font-bold transition ${state.authMode === 'register' ? 'bg-blue-700 text-white shadow' : 'text-slate-600'}">
+                  إنشاء حساب جديد
+                </button>
+              </div>
+
+              ${state.authMode === "login" ? `
+                <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">اسم المستخدم أو الرقم الوظيفي</label>
+                    <input type="text" required value="${escapeHtml(state.loginCode)}"
+                      oninput="state.loginCode = this.value"
+                      placeholder="أدخل الكود أو اسم المستخدم"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">كلمة السر</label>
+                    <input type="password" required value="${escapeHtml(state.loginPin)}"
+                      oninput="state.loginPin = this.value"
+                      placeholder="أدخل كلمة السر"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
+                  </div>
+                  <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold transition shadow">
+                    دخول للنظام ←
+                  </button>
+                </form>
+              ` : `
+                <form onsubmit="handleRegisterSubmit(event)" class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">الاسم الكامل</label>
+                    <input type="text" required value="${escapeHtml(state.regName)}"
+                      oninput="state.regName = this.value"
+                      placeholder="مثال: أحمد رمضان"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">الرقم الوظيفي / الكود</label>
+                    <input type="text" required value="${escapeHtml(state.regCode)}"
+                      oninput="state.regCode = this.value"
+                      placeholder="مثال: 24503"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">كلمة السر</label>
+                    <input type="password" required value="${escapeHtml(state.regPin)}"
+                      oninput="state.regPin = this.value"
+                      placeholder="اختر كلمة سر"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">الدور المطلوب (سيتم اعتماده وتأكيده من الأدمن)</label>
+                    <select onchange="state.regRole = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
+                      <option value="rep" ${state.regRole === "rep" ? "selected" : ""}>مندوب</option>
+                      <option value="supervisor" ${state.regRole === "supervisor" ? "selected" : ""}>مشرف</option>
+                      <option value="manager" ${state.regRole === "manager" ? "selected" : ""}>مدير منطقة</option>
+                    </select>
+                  </div>
+                  <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition shadow">
+                    إرسال طلب إنشاء الحساب
+                  </button>
+                </form>
+              `}
+            </div>
           </div>
+          ${renderCopyrightFooter(true)}
         </div>
       `;
     }
@@ -1253,10 +1594,88 @@
       `;
     }
 
+    function renderReportFullCard(r, opts = {}) {
+      const text = getReportFormattedText(r);
+      const photos = Array.isArray(r.photos) ? r.photos : [];
+      const supObj = opts.showSupervisor ? state.users.find(u => u.id === r.supervisorId) : null;
+      const isPreviewOpen = state.supervisorPreviewReportId === r.id;
+
+      return `
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${r.type === "audit" ? "bg-indigo-100 text-indigo-800" : "bg-emerald-100 text-emerald-800"}">
+                ${escapeHtml(r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "تقرير إغلاق طلب الصيانة"))}
+              </span>
+              <span class="text-xs font-extrabold text-slate-900">حساب: <span class="text-blue-800">${escapeHtml(r.merchantAccount || "-")}</span></span>
+              <span class="text-xs text-slate-600">• سيريال: <strong>${escapeHtml(r.serialNumber || "-")}</strong></span>
+              <span class="text-xs text-slate-600">• شيت: <strong>${escapeHtml(r.sheetType || "-")}</strong></span>
+            </div>
+            <span class="text-xs text-slate-500">${escapeHtml(r.dateStr || "")}</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs text-slate-700">
+            <div><span class="text-slate-500">المندوب:</span> <strong>${escapeHtml(r.repName || "")} (${escapeHtml(r.repCode || "")})</strong></div>
+            ${opts.showSupervisor ? `<div><span class="text-slate-500">المشرف التابع:</span> <strong>${escapeHtml(supObj ? supObj.name : "مشرف")}</strong></div>` : ""}
+            <div><span class="text-slate-500">تليفون التاجر:</span> <strong>${escapeHtml(r.merchantPhone || "-")}</strong></div>
+            <div><span class="text-slate-500">نوع الجهاز / القسم:</span> <strong>${escapeHtml(r.type === "audit" ? (r.deviceType || "-") : (r.departmentType || "-"))}</strong></div>
+            ${r.type !== "audit" ? `
+              <div><span class="text-slate-500">الموديل:</span> <strong>${escapeHtml(r.deviceModel || "-")}</strong></div>
+              <div><span class="text-slate-500">حالة الربليس:</span> <strong>${escapeHtml(r.replaceStatus || "-")}</strong></div>
+              <div><span class="text-slate-500">بعد الصيانة:</span> <strong>${escapeHtml(r.postMaintenanceStatus || "-")}</strong></div>
+              <div><span class="text-slate-500">نوع العطل:</span> <strong>${escapeHtml(r.issueType || "-")}</strong></div>
+            ` : ""}
+          </div>
+
+          ${r.replaceSerial ? `<div class="text-xs text-blue-900">سيريال جهاز الربليس: <strong>${escapeHtml(r.replaceSerial)}</strong></div>` : ""}
+          ${r.otherMerchantAccount ? `<div class="text-xs text-blue-900">رقم الحساب الآخر للعميل: <strong>${escapeHtml(r.otherMerchantAccount)}</strong></div>` : ""}
+          ${r.notes ? `<div class="text-xs text-slate-800 bg-white p-2.5 rounded-xl border border-slate-200">ملاحظات: ${escapeHtml(r.notes)}</div>` : ""}
+
+          ${photos.length > 0 ? `
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-slate-700">الصور المرفقة (${photos.length}):</div>
+              <div class="flex flex-wrap gap-2">
+                ${photos.map(p => `
+                  <button type="button" onclick="state.lightboxImage = ${JSON.stringify(p.dataUrl)}; render();"
+                    class="w-20 h-20 rounded-xl overflow-hidden border border-slate-300 bg-white hover:ring-2 hover:ring-blue-600 transition">
+                    <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          ` : `<div class="text-[11px] text-slate-400">لا توجد صور مرفقة بهذا التقرير.</div>`}
+
+          ${isPreviewOpen ? `
+            <div class="p-3.5 rounded-xl bg-slate-900 text-slate-100 space-y-2 border border-slate-700">
+              <div class="flex items-center justify-between text-[11px] text-amber-400 font-bold">
+                <span>معاينة التقرير بتنسيق الواتساب</span>
+                <button type="button" onclick="state.supervisorPreviewReportId = null; render();" class="text-slate-300 hover:text-white">إخفاء</button>
+              </div>
+              <pre class="whitespace-pre-wrap text-xs font-sans leading-relaxed">${escapeHtml(text)}</pre>
+            </div>
+          ` : ""}
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            ${opts.allowPreview ? `
+              <button type="button" onclick="state.supervisorPreviewReportId = (state.supervisorPreviewReportId === '${r.id}' ? null : '${r.id}'); render();"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+                ${isPreviewOpen ? "إخفاء المعاينة" : "👁️ معاينة التقرير"}
+              </button>
+            ` : ""}
+            <button type="button" onclick='sendToWhatsAppWithPhotos(${JSON.stringify(text)}, ${JSON.stringify(photos)})'
+              class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              إرسال / مشاركة واتساب
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderRepPanel() {
       const rep = state.currentUser;
       const isAudit = state.reportType === "audit";
       const myAlerts = getVisibleAlertsForUser(rep);
+      const myHistory = getVisibleReportsForUser(rep);
       const cf = state.closureForm;
       const af = state.auditForm;
       const hideIssueType = !isAudit && cf.postMaintenanceStatus === "مشكلة قطع غيار";
@@ -1264,287 +1683,317 @@
 
       return `
         <div class="space-y-6">
-          ${myAlerts.length > 0 ? `
-            <div class="glass-card p-5 border-r-4 border-r-amber-500 space-y-3">
-              <h3 class="font-extrabold text-amber-800 text-base">⚠️ تنبيهات أجهزة متأخرة / لم يتم زيارتها (${myAlerts.length})</h3>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                ${myAlerts.map(a => `
-                  <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm space-y-1">
-                    <div class="font-bold text-slate-900">رقم الحساب: <span class="text-blue-800">${escapeHtml(a.merchantAccount)}</span></div>
-                    <div class="text-slate-700">رقم تليفون التاجر: <span class="font-bold">${escapeHtml(a.merchantPhone)}</span></div>
-                    <div class="text-[11px] text-slate-500">من: ${escapeHtml(a.senderName)} • ${escapeHtml(a.dateStr)}</div>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-          ` : ""}
+          <div class="flex gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 w-fit">
+            <button type="button" onclick="state.activeTab='new_report'; render();"
+              class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${state.activeTab !== 'rep_history' ? 'bg-blue-700 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}">
+              إرسال تقرير جديد
+            </button>
+            <button type="button" onclick="state.activeTab='rep_history'; render();"
+              class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${state.activeTab === 'rep_history' ? 'bg-blue-700 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}">
+              سجل تقاريري (${myHistory.length})
+            </button>
+          </div>
 
-          <div class="glass-card p-6 space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h2 class="text-xl font-extrabold text-slate-900">نموذج تقرير المندوب</h2>
-                <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير، عاين التقرير قبل الإرسال، ثم أرسله عبر واتساب مع إرفاق الصور</p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="state.reportType='closure'; state.showPreview=false; render();"
-                  class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${!isAudit ? 'bg-blue-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
-                  تقرير إغلاق طلب الصيانة
-                </button>
-                <button type="button" onclick="state.reportType='audit'; state.showPreview=false; render();"
-                  class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${isAudit ? 'bg-indigo-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
-                  تقرير الأوديت
-                </button>
-              </div>
-            </div>
-
-            <form onsubmit="confirmAndSendRepReport(event)" class="space-y-4">
-              ${!isAudit ? `
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف بالكامل (تلقائي)</label>
-                    <input type="text" readonly value="${escapeHtml(rep.name)}"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الوظيفي HR ID (تلقائي)</label>
-                    <input type="text" readonly value="${escapeHtml(rep.code)}"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
-                    <input type="text" required value="${escapeHtml(cf.merchantAccount)}"
-                      oninput="state.closureForm.merchantAccount = this.value"
-                      placeholder="أدخل رقم حساب التاجر"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم سيريال الجهاز *</label>
-                    <input type="text" required value="${escapeHtml(cf.serialNumber)}"
-                      oninput="state.closureForm.serialNumber = this.value"
-                      placeholder="أدخل رقم سيريال الجهاز"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
-                    <input type="text" required value="${escapeHtml(cf.merchantPhone)}"
-                      oninput="state.closureForm.merchantPhone = this.value"
-                      placeholder="01xxxxxxxxx"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع موديل الجهاز</label>
-                    <select onchange="state.closureForm.deviceModel = this.value"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${DEVICE_MODELS.map(m => `<option value="${m}" ${cf.deviceModel === m ? "selected" : ""}>${m}</option>`).join("")}
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع قسم الجهاز</label>
-                    <select onchange="state.closureForm.departmentType = this.value"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${cf.departmentType === dt ? "selected" : ""}>${dt}</option>`).join("")}
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت</label>
-                    <select onchange="state.closureForm.sheetType = this.value"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${SHEET_TYPES.map(st => `<option value="${st}" ${cf.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">حالة الربليس</label>
-                    <select onchange="state.closureForm.replaceStatus = this.value; render();"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${REPLACE_STATUSES.map(rs => `<option value="${rs}" ${cf.replaceStatus === rs ? "selected" : ""}>${rs}</option>`).join("")}
-                    </select>
-                  </div>
-
-                  ${cf.replaceStatus === "تم ربليس الجهاز" ? `
-                    <div>
-                      <label class="block text-xs font-bold text-blue-800 mb-1">رقم سريال جهاز الربليس *</label>
-                      <input type="text" value="${escapeHtml(cf.replaceSerial)}"
-                        oninput="state.closureForm.replaceSerial = this.value"
-                        placeholder="أدخل رقم سيريال جهاز الربليس"
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                    </div>
-                  ` : cf.replaceStatus === "العميل لديه جهاز اخر" ? `
-                    <div>
-                      <label class="block text-xs font-bold text-blue-800 mb-1">رقم الحساب الآخر للعميل *</label>
-                      <input type="text" value="${escapeHtml(cf.otherMerchantAccount)}"
-                        oninput="state.closureForm.otherMerchantAccount = this.value"
-                        placeholder="أدخل رقم الحساب الآخر للعميل"
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                    </div>
-                  ` : `
-                    <div>
-                      <label class="block text-xs font-bold text-slate-500 mb-1">تفاصيل الربليس</label>
-                      <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
-                        ${escapeHtml(cf.replaceStatus)}
-                      </div>
-                    </div>
-                  `}
-
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">حالة الجهاز بعد الصيانة</label>
-                    <select onchange="state.closureForm.postMaintenanceStatus = this.value; render();"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${POST_MAINTENANCE_STATUSES.map(ps => `<option value="${ps}" ${cf.postMaintenanceStatus === ps ? "selected" : ""}>${ps}</option>`).join("")}
-                    </select>
-                  </div>
-
-                  ${!hideIssueType ? `
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع العطل</label>
-                      <select onchange="state.closureForm.issueType = this.value"
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                        ${ISSUE_TYPES.map(it => `<option value="${it}" ${cf.issueType === it ? "selected" : ""}>${it}</option>`).join("")}
-                      </select>
-                    </div>
-                  ` : `
-                    <div>
-                      <label class="block text-xs font-bold text-slate-500 mb-1">نوع العطل</label>
-                      <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
-                        تم الاستغناء عن خانة نوع العطل لاختيار (مشكلة قطع غيار)
-                      </div>
-                    </div>
-                  `}
-                </div>
-
+          ${state.activeTab === "rep_history" ? `
+            <div class="glass-card p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">الملاحظات</label>
-                  <textarea rows="2" value="${escapeHtml(cf.notes)}"
-                    oninput="state.closureForm.notes = this.value"
-                    placeholder="أدخل ملاحظات التقرير أو اتركها فارغة..."
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600">${escapeHtml(cf.notes)}</textarea>
+                  <h3 class="text-lg font-extrabold text-slate-900">سجل تقارير المندوب الخاصة (${myHistory.length})</h3>
+                  <p class="text-xs text-slate-500">جميع التقارير التي قمت بإنشائها وحفظها في حسابك</p>
                 </div>
-
-                <div class="space-y-2">
-                  <label class="block text-xs font-bold text-slate-700">تصوير / إرفاق صورة (إغلاق الطلب أو الجهاز أو الريسيبت)</label>
-                  <div class="flex flex-wrap gap-2 items-center">
-                    <button type="button" onclick="openCameraModal('closureForm')"
-                      class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">
-                      📷 تصوير بالكاميرا مباشرة
-                    </button>
-                    <input type="file" accept="image/*" capture="environment" multiple
-                      onchange="handlePhotoUpload('closureForm', this.files)"
-                      class="text-xs text-slate-600 file:ml-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold hover:file:bg-slate-200" />
-                  </div>
-                  ${(cf.photos || []).length > 0 ? `
-                    <div class="flex flex-wrap gap-2 mt-2">
-                      ${cf.photos.map((p, idx) => `
-                        <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
-                          <img src="${p.dataUrl}" class="w-full h-full object-cover" />
-                          <button type="button" onclick="removePhoto('closureForm', ${idx})"
-                            class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-bold">×</button>
-                        </div>
-                      `).join("")}
-                    </div>
-                  ` : ""}
-                </div>
+              </div>
+              ${myHistory.length === 0 ? `
+                <div class="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">لا توجد تقارير محفوظة في سجلك حتى الآن.</div>
               ` : `
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
-                    <input type="text" required value="${escapeHtml(af.merchantAccount)}"
-                      oninput="state.auditForm.merchantAccount = this.value"
-                      placeholder="أدخل رقم حساب التاجر"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف التاجر *</label>
-                    <input type="text" required value="${escapeHtml(af.merchantPhone)}"
-                      oninput="state.auditForm.merchantPhone = this.value"
-                      placeholder="01xxxxxxxxx"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">سريال الجهاز *</label>
-                    <input type="text" required value="${escapeHtml(af.serialNumber)}"
-                      oninput="state.auditForm.serialNumber = this.value"
-                      placeholder="أدخل سريال الجهاز"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت</label>
-                    <select onchange="state.auditForm.sheetType = this.value"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${SHEET_TYPES.map(st => `<option value="${st}" ${af.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
-                    </select>
-                  </div>
-                  <div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع الجهاز</label>
-                    <select onchange="state.auditForm.deviceType = this.value"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${af.deviceType === dt ? "selected" : ""}>${dt}</option>`).join("")}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات الأوديت</label>
-                  <textarea rows="2" value="${escapeHtml(af.notes)}"
-                    oninput="state.auditForm.notes = this.value"
-                    placeholder="أي ملاحظات إضافية..."
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600">${escapeHtml(af.notes)}</textarea>
-                </div>
-
-                <div class="space-y-2">
-                  <label class="block text-xs font-bold text-slate-700">إضافة الصور</label>
-                  <div class="flex flex-wrap gap-2 items-center">
-                    <button type="button" onclick="openCameraModal('auditForm')"
-                      class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold">
-                      📷 إضافة صورة بالكاميرا مباشرة
-                    </button>
-                    <input type="file" accept="image/*" multiple
-                      onchange="handlePhotoUpload('auditForm', this.files)"
-                      class="text-xs text-slate-600 file:ml-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold hover:file:bg-slate-200" />
-                  </div>
-                  ${(af.photos || []).length > 0 ? `
-                    <div class="flex flex-wrap gap-2 mt-2">
-                      ${af.photos.map((p, idx) => `
-                        <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
-                          <img src="${p.dataUrl}" class="w-full h-full object-cover" />
-                          <button type="button" onclick="removePhoto('auditForm', ${idx})"
-                            class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-bold">×</button>
-                        </div>
-                      `).join("")}
-                    </div>
-                  ` : ""}
+                <div class="space-y-3">
+                  ${myHistory.map(r => renderReportFullCard(r, { allowPreview: false, showSupervisor: false })).join("")}
                 </div>
               `}
-
-              ${state.showPreview && draft ? `
-                <div class="p-4 rounded-2xl bg-slate-900 text-slate-100 space-y-3 border border-slate-700">
-                  <div class="flex items-center justify-between border-b border-slate-700 pb-2">
-                    <span class="text-xs font-extrabold text-amber-400">👁️ معاينة التقرير قبل الإرسال على واتساب</span>
-                    <button type="button" onclick="state.showPreview=false; render();"
-                      class="text-xs text-slate-300 hover:text-white font-bold">تعديل البيانات</button>
-                  </div>
-                  <pre class="whitespace-pre-wrap text-xs leading-relaxed font-sans text-slate-100">${escapeHtml(draft.text)}</pre>
-                  ${draft.photos.length > 0 ? `
-                    <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
-                      ${draft.photos.map(p => `
-                        <img src="${p.dataUrl}" class="w-16 h-16 rounded-lg object-cover border border-slate-700" />
-                      `).join("")}
+            </div>
+          ` : `
+            ${myAlerts.length > 0 ? `
+              <div class="glass-card p-5 border-r-4 border-r-amber-500 space-y-3">
+                <h3 class="font-extrabold text-amber-800 text-base">⚠️ تنبيهات أجهزة متأخرة / لم يتم زيارتها (${myAlerts.length})</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  ${myAlerts.map(a => `
+                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm space-y-1">
+                      <div class="font-bold text-slate-900">رقم الحساب: <span class="text-blue-800">${escapeHtml(a.merchantAccount)}</span></div>
+                      <div class="text-slate-700">رقم تليفون التاجر: <span class="font-bold">${escapeHtml(a.merchantPhone)}</span></div>
+                      ${a.sheetType ? `<div class="text-xs text-slate-700">نوع الشيت: <strong>${escapeHtml(a.sheetType)}</strong></div>` : ""}
+                      <div class="text-[11px] text-slate-500">من: ${escapeHtml(a.senderName)} • ${escapeHtml(a.dateStr)}</div>
                     </div>
-                  ` : ""}
+                  `).join("")}
                 </div>
-              ` : ""}
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <button type="button" onclick="toggleReportPreview()"
-                  class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-sm transition">
-                  ${state.showPreview ? "إخفاء المعاينة" : "👁️ معاينة التقرير قبل الإرسال"}
-                </button>
-                <button type="submit"
-                  class="py-3 px-4 rounded-xl ${isAudit ? "bg-indigo-700 hover:bg-indigo-800" : "bg-emerald-600 hover:bg-emerald-700"} text-white font-extrabold text-sm transition shadow">
-                  حفظ وإرسال عبر واتساب ←
-                </button>
               </div>
-            </form>
-          </div>
+            ` : ""}
+
+            <div class="glass-card p-6 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-900">نموذج تقرير المندوب</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير، عاين التقرير قبل الإرسال، ثم أرسله عبر واتساب مع إرفاق الصور</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="state.reportType='closure'; state.showPreview=false; render();"
+                    class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${!isAudit ? 'bg-blue-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                    تقرير إغلاق طلب الصيانة
+                  </button>
+                  <button type="button" onclick="state.reportType='audit'; state.showPreview=false; render();"
+                    class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${isAudit ? 'bg-indigo-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                    تقرير الأوديت
+                  </button>
+                </div>
+              </div>
+
+              <form onsubmit="confirmAndSendRepReport(event)" class="space-y-4">
+                ${!isAudit ? `
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف بالكامل (تلقائي)</label>
+                      <input type="text" readonly value="${escapeHtml(rep.name)}"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الوظيفي HR ID (تلقائي)</label>
+                      <input type="text" readonly value="${escapeHtml(rep.code)}"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
+                      <input type="text" required value="${escapeHtml(cf.merchantAccount)}"
+                        oninput="state.closureForm.merchantAccount = this.value"
+                        placeholder="أدخل رقم حساب التاجر"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم سيريال الجهاز *</label>
+                      <input type="text" required value="${escapeHtml(cf.serialNumber)}"
+                        oninput="state.closureForm.serialNumber = this.value"
+                        placeholder="أدخل رقم سيريال الجهاز"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
+                      <input type="text" required value="${escapeHtml(cf.merchantPhone)}"
+                        oninput="state.closureForm.merchantPhone = this.value"
+                        placeholder="01xxxxxxxxx"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع موديل الجهاز</label>
+                      <select onchange="state.closureForm.deviceModel = this.value"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${DEVICE_MODELS.map(m => `<option value="${m}" ${cf.deviceModel === m ? "selected" : ""}>${m}</option>`).join("")}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع قسم الجهاز</label>
+                      <select onchange="state.closureForm.departmentType = this.value"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${cf.departmentType === dt ? "selected" : ""}>${dt}</option>`).join("")}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت</label>
+                      <select onchange="state.closureForm.sheetType = this.value"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${SHEET_TYPES.map(st => `<option value="${st}" ${cf.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">حالة الربليس</label>
+                      <select onchange="state.closureForm.replaceStatus = this.value; render();"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${REPLACE_STATUSES.map(rs => `<option value="${rs}" ${cf.replaceStatus === rs ? "selected" : ""}>${rs}</option>`).join("")}
+                      </select>
+                    </div>
+
+                    ${cf.replaceStatus === "تم ربليس الجهاز" ? `
+                      <div>
+                        <label class="block text-xs font-bold text-blue-800 mb-1">رقم سيريال جهاز الربليس *</label>
+                        <input type="text" value="${escapeHtml(cf.replaceSerial)}"
+                          oninput="state.closureForm.replaceSerial = this.value"
+                          placeholder="أدخل رقم سيريال جهاز الربليس"
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                      </div>
+                    ` : cf.replaceStatus === "العميل لديه جهاز اخر" ? `
+                      <div>
+                        <label class="block text-xs font-bold text-blue-800 mb-1">رقم الحساب الآخر للعميل *</label>
+                        <input type="text" value="${escapeHtml(cf.otherMerchantAccount)}"
+                          oninput="state.closureForm.otherMerchantAccount = this.value"
+                          placeholder="أدخل رقم الحساب الآخر للعميل"
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                      </div>
+                    ` : `
+                      <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">تفاصيل الربليس</label>
+                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
+                          ${escapeHtml(cf.replaceStatus)}
+                        </div>
+                      </div>
+                    `}
+
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">حالة الجهاز بعد الصيانة</label>
+                      <select onchange="state.closureForm.postMaintenanceStatus = this.value; render();"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${POST_MAINTENANCE_STATUSES.map(ps => `<option value="${ps}" ${cf.postMaintenanceStatus === ps ? "selected" : ""}>${ps}</option>`).join("")}
+                      </select>
+                    </div>
+
+                    ${!hideIssueType ? `
+                      <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">نوع العطل</label>
+                        <select onchange="state.closureForm.issueType = this.value"
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                          ${ISSUE_TYPES.map(it => `<option value="${it}" ${cf.issueType === it ? "selected" : ""}>${it}</option>`).join("")}
+                        </select>
+                      </div>
+                    ` : `
+                      <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">نوع العطل</label>
+                        <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
+                          تم الاستغناء عن خانة نوع العطل لاختيار (مشكلة قطع غيار)
+                        </div>
+                      </div>
+                    `}
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الملاحظات</label>
+                    <textarea rows="2" value="${escapeHtml(cf.notes)}"
+                      oninput="state.closureForm.notes = this.value"
+                      placeholder="أدخل ملاحظات التقرير أو اتركها فارغة..."
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600">${escapeHtml(cf.notes)}</textarea>
+                  </div>
+
+                  <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-700">تصوير / إرفاق صورة (إغلاق الطلب أو الجهاز أو الريسيبت)</label>
+                    <div class="flex flex-wrap gap-2 items-center">
+                      <button type="button" onclick="openCameraModal('closureForm')"
+                        class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">
+                        📷 تصوير بالكاميرا مباشرة
+                      </button>
+                      <input type="file" accept="image/*" capture="environment" multiple
+                        onchange="handlePhotoUpload('closureForm', this.files)"
+                        class="text-xs text-slate-600 file:ml-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold hover:file:bg-slate-200" />
+                    </div>
+                    ${(cf.photos || []).length > 0 ? `
+                      <div class="flex flex-wrap gap-2 mt-2">
+                        ${cf.photos.map((p, idx) => `
+                          <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
+                            <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                            <button type="button" onclick="removePhoto('closureForm', ${idx})"
+                              class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-bold">×</button>
+                          </div>
+                        `).join("")}
+                      </div>
+                    ` : ""}
+                  </div>
+                ` : `
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
+                      <input type="text" required value="${escapeHtml(af.merchantAccount)}"
+                        oninput="state.auditForm.merchantAccount = this.value"
+                        placeholder="أدخل رقم حساب التاجر"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف التاجر *</label>
+                      <input type="text" required value="${escapeHtml(af.merchantPhone)}"
+                        oninput="state.auditForm.merchantPhone = this.value"
+                        placeholder="01xxxxxxxxx"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">سريال الجهاز *</label>
+                      <input type="text" required value="${escapeHtml(af.serialNumber)}"
+                        oninput="state.auditForm.serialNumber = this.value"
+                        placeholder="أدخل سريال الجهاز"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت</label>
+                      <select onchange="state.auditForm.sheetType = this.value"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${SHEET_TYPES.map(st => `<option value="${st}" ${af.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
+                      </select>
+                    </div>
+                    <div class="md:col-span-2">
+                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع الجهاز</label>
+                      <select onchange="state.auditForm.deviceType = this.value"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${af.deviceType === dt ? "selected" : ""}>${dt}</option>`).join("")}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات الأوديت</label>
+                    <textarea rows="2" value="${escapeHtml(af.notes)}"
+                      oninput="state.auditForm.notes = this.value"
+                      placeholder="أي ملاحظات إضافية..."
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600">${escapeHtml(af.notes)}</textarea>
+                  </div>
+
+                  <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-700">إضافة الصور</label>
+                    <div class="flex flex-wrap gap-2 items-center">
+                      <button type="button" onclick="openCameraModal('auditForm')"
+                        class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold">
+                        📷 إضافة صورة بالكاميرا مباشرة
+                      </button>
+                      <input type="file" accept="image/*" multiple
+                        onchange="handlePhotoUpload('auditForm', this.files)"
+                        class="text-xs text-slate-600 file:ml-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold hover:file:bg-slate-200" />
+                    </div>
+                    ${(af.photos || []).length > 0 ? `
+                      <div class="flex flex-wrap gap-2 mt-2">
+                        ${af.photos.map((p, idx) => `
+                          <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
+                            <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                            <button type="button" onclick="removePhoto('auditForm', ${idx})"
+                              class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-bold">×</button>
+                          </div>
+                        `).join("")}
+                      </div>
+                    ` : ""}
+                  </div>
+                `}
+
+                ${state.showPreview && draft ? `
+                  <div class="p-4 rounded-2xl bg-slate-900 text-slate-100 space-y-3 border border-slate-700">
+                    <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+                      <span class="text-xs font-extrabold text-amber-400">👁️ معاينة التقرير قبل الإرسال على واتساب</span>
+                      <button type="button" onclick="state.showPreview=false; render();"
+                        class="text-xs text-slate-300 hover:text-white font-bold">تعديل البيانات</button>
+                    </div>
+                    <pre class="whitespace-pre-wrap text-xs leading-relaxed font-sans text-slate-100">${escapeHtml(draft.text)}</pre>
+                    ${draft.photos.length > 0 ? `
+                      <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
+                        ${draft.photos.map(p => `
+                          <img src="${p.dataUrl}" class="w-16 h-16 rounded-lg object-cover border border-slate-700" />
+                        `).join("")}
+                      </div>
+                    ` : ""}
+                  </div>
+                ` : ""}
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <button type="button" onclick="toggleReportPreview()"
+                    class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-sm transition">
+                    ${state.showPreview ? "إخفاء المعاينة" : "👁️ معاينة التقرير قبل الإرسال"}
+                  </button>
+                  <button type="submit"
+                    class="py-3 px-4 rounded-xl ${isAudit ? "bg-indigo-700 hover:bg-indigo-800" : "bg-emerald-600 hover:bg-emerald-700"} text-white font-extrabold text-sm transition shadow">
+                    حفظ وإرسال عبر واتساب ←
+                  </button>
+                </div>
+              </form>
+            </div>
+          `}
         </div>
       `;
     }
@@ -1563,7 +2012,8 @@
           (r.merchantAccount || "").toLowerCase().includes(q) ||
           (r.merchantPhone || "").toLowerCase().includes(q) ||
           (r.serialNumber || "").toLowerCase().includes(q) ||
-          (r.repName || "").toLowerCase().includes(q);
+          (r.repName || "").toLowerCase().includes(q) ||
+          (r.sheetType || "").toLowerCase().includes(q);
         return matchesType && matchesQuery;
       });
 
@@ -1575,7 +2025,7 @@
         <div class="space-y-6">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="glass-card p-4">
-              <div class="text-xs text-slate-500 font-bold">التقارير المعروضة</div>
+              <div class="text-xs text-slate-500 font-bold">التقارير المحفوظة للفريق</div>
               <div class="text-2xl font-extrabold text-blue-700 mt-1">${filteredReports.length}</div>
             </div>
             <div class="glass-card p-4">
@@ -1595,15 +2045,22 @@
           <div class="glass-card p-6 space-y-4">
             <div>
               <h3 class="text-lg font-extrabold text-slate-900">إرسال جهاز متأخر / لم يتم زيارته للمندوب</h3>
-              <p class="text-xs text-slate-500">حدد المندوب وأدخل رقم الحساب ورقم تليفون التاجر</p>
+              <p class="text-xs text-slate-500">حدد المندوب ونوع الشيت وأدخل رقم الحساب ورقم تليفون التاجر</p>
             </div>
-            <form onsubmit="handleSupervisorAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <form onsubmit="handleSupervisorAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">تحديد المندوب *</label>
                 <select onchange="state.alertForm.repId = this.value"
                   class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                   ${teamReps.length === 0 ? `<option value="">لا يوجد مناديب تابعون</option>` : ""}
                   ${teamReps.map(r => `<option value="${r.id}" ${selectedRepId === r.id ? "selected" : ""}>${escapeHtml(r.name)} (${escapeHtml(r.code)})</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
+                <select onchange="state.alertForm.sheetType = this.value"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                  ${SHEET_TYPES.map(st => `<option value="${st}" ${state.alertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
               </div>
               <div>
@@ -1618,7 +2075,7 @@
                 <input type="text" required value="${escapeHtml(state.alertForm.merchantPhone)}"
                   oninput="state.alertForm.merchantPhone = this.value"
                   placeholder="01xxxxxxxxx"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
                 <button type="submit"
@@ -1636,7 +2093,7 @@
                     <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
                       <div>
                         <div class="font-bold text-slate-900">${a.targetType === "supervisor" ? "تنبيه من مدير المنطقة" : "المندوب: " + escapeHtml(a.repName || "") + " (" + escapeHtml(a.repCode || "") + ")"}</div>
-                        <div class="text-slate-700 mt-0.5">حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
+                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "-")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
                       </div>
                       <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr)}</span>
                     </div>
@@ -1646,31 +2103,28 @@
             ` : ""}
           </div>
 
-          <div class="glass-card p-6 space-y-3">
-            <h3 class="text-lg font-extrabold text-slate-900">الفيدباك الوارد من المناديب (${visibleFeedbacks.length})</h3>
-            ${visibleFeedbacks.length === 0 ? `
-              <p class="text-xs text-slate-500">لا يوجد فيدباك مسجل من المناديب حتى الآن.</p>
-            ` : `
+          ${visibleFeedbacks.length > 0 ? `
+            <div class="glass-card p-6 space-y-3">
+              <h3 class="text-lg font-extrabold text-slate-900">الفيدباك المسجل (${visibleFeedbacks.length})</h3>
               <div class="space-y-2.5">
                 ${visibleFeedbacks.map(fb => `
                   <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                     <div class="flex items-center justify-between text-xs">
-                      <span class="font-extrabold text-blue-800">${escapeHtml(fb.repName)} (${escapeHtml(fb.repCode)})</span>
-                      <span class="text-slate-500">${escapeHtml(fb.dateStr)}</span>
+                      <span class="font-extrabold text-blue-800">${escapeHtml(fb.repName || "")} (${escapeHtml(fb.repCode || "")})</span>
+                      <span class="text-slate-500">${escapeHtml(fb.dateStr || "")}</span>
                     </div>
-                    ${fb.merchantAccount ? `<div class="text-xs text-slate-600">رقم الحساب: <strong>${escapeHtml(fb.merchantAccount)}</strong></div>` : ""}
-                    <p class="text-sm text-slate-800">${escapeHtml(fb.message)}</p>
+                    <p class="text-sm text-slate-800">${escapeHtml(fb.message || "")}</p>
                   </div>
                 `).join("")}
               </div>
-            `}
-          </div>
+            </div>
+          ` : ""}
 
           <div class="glass-card p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="text-lg font-extrabold text-slate-900">تقارير المناديب</h3>
-                <p class="text-xs text-slate-500">يعرض فقط تقارير المناديب التابعين لك</p>
+                <h3 class="text-lg font-extrabold text-slate-900">تقارير المناديب (محفوظة مدى الحياة مع الصور)</h3>
+                <p class="text-xs text-slate-500">عرض كامل للتقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
               <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
                 class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
@@ -1681,7 +2135,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input type="text" value="${escapeHtml(state.searchQuery)}"
                 oninput="state.searchQuery = this.value; render();"
-                placeholder="بحث برقم الحساب، الهاتف، السيريال، أو المندوب..."
+                placeholder="بحث برقم الحساب، الهاتف، السيريال، الشيت، أو المندوب..."
                 class="md:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               <select onchange="state.filterType = this.value; render();"
                 class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
@@ -1691,50 +2145,10 @@
               </select>
             </div>
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-right border-collapse text-xs">
-                <thead>
-                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
-                    <th class="p-3 font-extrabold">التاريخ</th>
-                    <th class="p-3 font-extrabold">النوع</th>
-                    <th class="p-3 font-extrabold">المندوب</th>
-                    <th class="p-3 font-extrabold">رقم الحساب</th>
-                    <th class="p-3 font-extrabold">رقم التليفون</th>
-                    <th class="p-3 font-extrabold">السيريال</th>
-                    <th class="p-3 font-extrabold">نوع الشيت</th>
-                    <th class="p-3 font-extrabold">نوع الجهاز</th>
-                    <th class="p-3 font-extrabold">واتساب</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${filteredReports.length === 0 ? `
-                    <tr><td colspan="9" class="p-6 text-center text-slate-500">لا توجد تقارير مطابقة حالياً.</td></tr>
-                  ` : filteredReports.map(r => `
-                    <tr class="border-b border-slate-100 hover:bg-slate-50">
-                      <td class="p-3 whitespace-nowrap">${escapeHtml(r.dateStr || "")}</td>
-                      <td class="p-3 whitespace-nowrap">
-                        <span class="px-2 py-1 rounded-md font-bold ${r.type === "audit" ? "bg-indigo-100 text-indigo-800" : "bg-emerald-100 text-emerald-800"}">
-                          ${escapeHtml(r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "إغلاق طلب الصيانة"))}
-                        </span>
-                      </td>
-                      <td class="p-3 whitespace-nowrap font-bold">${escapeHtml(r.repName || "")} (${escapeHtml(r.repCode || "")})</td>
-                      <td class="p-3 whitespace-nowrap font-bold text-blue-800">${escapeHtml(r.merchantAccount || "")}</td>
-                      <td class="p-3 whitespace-nowrap">${escapeHtml(r.merchantPhone || "")}</td>
-                      <td class="p-3 whitespace-nowrap">${escapeHtml(r.serialNumber || "")}</td>
-                      <td class="p-3 whitespace-nowrap">${escapeHtml(r.sheetType || "")}</td>
-                      <td class="p-3 whitespace-nowrap">${escapeHtml(r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""))}</td>
-                      <td class="p-3 whitespace-nowrap">
-                        ${r.whatsappText ? `
-                          <button type="button" onclick='openWhatsAppWithText(${JSON.stringify(r.whatsappText)})'
-                            class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                            إرسال
-                          </button>
-                        ` : "-"}
-                      </td>
-                    </tr>
-                  `).join("")}
-                </tbody>
-              </table>
+            <div class="space-y-3">
+              ${filteredReports.length === 0 ? `
+                <div class="p-6 text-center text-slate-500 text-xs bg-slate-50 rounded-2xl">لا توجد تقارير مطابقة حالياً.</div>
+              ` : filteredReports.map(r => renderReportFullCard(r, { allowPreview: true, showSupervisor: false })).join("")}
             </div>
           </div>
         </div>
@@ -1756,6 +2170,8 @@
           (r.merchantAccount || "").toLowerCase().includes(q) ||
           (r.merchantPhone || "").toLowerCase().includes(q) ||
           (r.serialNumber || "").toLowerCase().includes(q) ||
+          (r.sheetType || "").toLowerCase().includes(q) ||
+          (r.repName || "").toLowerCase().includes(q) ||
           (supObj && (supObj.name || "").toLowerCase().includes(q));
         return matchesType && matchesQuery;
       });
@@ -1768,7 +2184,7 @@
         <div class="space-y-6">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="glass-card p-4">
-              <div class="text-xs text-slate-500 font-bold">التقارير المعروضة</div>
+              <div class="text-xs text-slate-500 font-bold">التقارير المحفوظة للمنطقة</div>
               <div class="text-2xl font-extrabold text-blue-700 mt-1">${filteredReports.length}</div>
             </div>
             <div class="glass-card p-4">
@@ -1786,7 +2202,7 @@
           </div>
 
           <div class="glass-card p-5 space-y-3">
-            <h3 class="text-base font-extrabold text-slate-900">المشرفون التابعون لمنطقتك (${subordinateSups.length})</h3>
+            <h3 class="text-base font-extrabold text-slate-900">متابعة المشرفين التابعين لمنطقتك (${subordinateSups.length})</h3>
             ${subordinateSups.length === 0 ? `
               <p class="text-xs text-slate-500">لم يتم ربط مشرفين بهذا المدير بعد من لوحة الأدمن.</p>
             ` : `
@@ -1794,11 +2210,13 @@
                 ${subordinateSups.map(sup => {
                   const supReps = getTeamRepsForSupervisor(sup.id);
                   const supRepIds = new Set(supReps.map(r => r.id));
-                  const supReportsCount = visibleReports.filter(rep => supRepIds.has(rep.repId)).length;
+                  const supReports = visibleReports.filter(rep => supRepIds.has(rep.repId) || rep.supervisorId === sup.id);
+                  const supAlertsCount = state.alerts.filter(a => a.supervisorId === sup.id || a.senderId === sup.id).length;
                   return `
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                       <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(sup.name)} <span class="text-xs text-slate-500">(${escapeHtml(sup.code)})</span></div>
-                      <div class="text-xs text-blue-700 font-bold">تقارير الفريق التابع للمشرف: ${supReportsCount}</div>
+                      <div class="text-xs text-slate-600">مناديب الفريق: <strong>${supReps.length}</strong></div>
+                      <div class="text-xs text-blue-700 font-bold">تقارير الفريق: ${supReports.length} • تنبيهات: ${supAlertsCount}</div>
                     </div>
                   `;
                 }).join("")}
@@ -1808,16 +2226,23 @@
 
           <div class="glass-card p-6 space-y-4">
             <div>
-              <h3 class="text-lg font-extrabold text-slate-900">إرسال جهاز متأخر / لم يتم زيارته للمشرف</h3>
-              <p class="text-xs text-slate-500">حدد المشرف التابع وأدخل رقم الحساب ورقم تليفون التاجر</p>
+              <h3 class="text-lg font-extrabold text-slate-900">إرسال تنبيه للمشرف عن جهاز غير مزار من المندوب</h3>
+              <p class="text-xs text-slate-500">حدد المشرف التابع ونوع الشيت وأدخل رقم الحساب ورقم تليفون التاجر</p>
             </div>
-            <form onsubmit="handleManagerAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <form onsubmit="handleManagerAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">تحديد المشرف *</label>
                 <select onchange="state.managerAlertForm.supervisorId = this.value"
                   class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                   ${subordinateSups.length === 0 ? `<option value="">لا يوجد مشرفون تابعون</option>` : ""}
                   ${subordinateSups.map(s => `<option value="${s.id}" ${selectedSupId === s.id ? "selected" : ""}>${escapeHtml(s.name)} (${escapeHtml(s.code)})</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
+                <select onchange="state.managerAlertForm.sheetType = this.value"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                  ${SHEET_TYPES.map(st => `<option value="${st}" ${state.managerAlertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
               </div>
               <div>
@@ -1832,7 +2257,7 @@
                 <input type="text" required value="${escapeHtml(state.managerAlertForm.merchantPhone)}"
                   oninput="state.managerAlertForm.merchantPhone = this.value"
                   placeholder="01xxxxxxxxx"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
                 <button type="submit"
@@ -1844,13 +2269,13 @@
 
             ${visibleAlerts.length > 0 ? `
               <div class="pt-3 border-t border-slate-100 space-y-2">
-                <div class="text-xs font-bold text-slate-600">سجل التنبيهات المرسلة للمشرفين (${visibleAlerts.length})</div>
+                <div class="text-xs font-bold text-slate-600">سجل تنبيهات المشرفين (${visibleAlerts.length})</div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   ${visibleAlerts.map(a => `
                     <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
                       <div>
                         <div class="font-bold text-slate-900">المشرف: ${escapeHtml(a.supervisorName || "")} (${escapeHtml(a.supervisorCode || "")})</div>
-                        <div class="text-slate-700 mt-0.5">حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
+                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "-")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
                       </div>
                       <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr)}</span>
                     </div>
@@ -1860,34 +2285,31 @@
             ` : ""}
           </div>
 
-          <div class="glass-card p-6 space-y-3">
-            <h3 class="text-lg font-extrabold text-slate-900">الفيدباك الوارد من فرق المشرفين (${visibleFeedbacks.length})</h3>
-            ${visibleFeedbacks.length === 0 ? `
-              <p class="text-xs text-slate-500">لا يوجد فيدباك مسجل حتى الآن.</p>
-            ` : `
+          ${visibleFeedbacks.length > 0 ? `
+            <div class="glass-card p-6 space-y-3">
+              <h3 class="text-lg font-extrabold text-slate-900">الفيدباك المسجل (${visibleFeedbacks.length})</h3>
               <div class="space-y-2.5">
                 ${visibleFeedbacks.map(fb => {
                   const supObj = state.users.find(u => u.id === fb.supervisorId);
                   return `
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                       <div class="flex items-center justify-between text-xs">
-                        <span class="font-extrabold text-blue-800">المشرف: ${escapeHtml(supObj ? supObj.name : fb.supervisorName)}</span>
-                        <span class="text-slate-500">${escapeHtml(fb.dateStr)}</span>
+                        <span class="font-extrabold text-blue-800">المشرف: ${escapeHtml(supObj ? supObj.name : fb.supervisorName || "")}</span>
+                        <span class="text-slate-500">${escapeHtml(fb.dateStr || "")}</span>
                       </div>
-                      ${fb.merchantAccount ? `<div class="text-xs text-slate-600">رقم الحساب: <strong>${escapeHtml(fb.merchantAccount)}</strong></div>` : ""}
-                      <p class="text-sm text-slate-800">${escapeHtml(fb.message)}</p>
+                      <p class="text-sm text-slate-800">${escapeHtml(fb.message || "")}</p>
                     </div>
                   `;
                 }).join("")}
               </div>
-            `}
-          </div>
+            </div>
+          ` : ""}
 
           <div class="glass-card p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="text-lg font-extrabold text-slate-900">تقارير فرق المشرفين</h3>
-                <p class="text-xs text-slate-500">يعرض تقارير الفرق التابعة للمشرفين تحت إدارتك</p>
+                <h3 class="text-lg font-extrabold text-slate-900">تقارير فرق المشرفين (محفوظة مدى الحياة مع الصور)</h3>
+                <p class="text-xs text-slate-500">عرض كامل للتقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
               <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
                 class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
@@ -1898,7 +2320,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input type="text" value="${escapeHtml(state.searchQuery)}"
                 oninput="state.searchQuery = this.value; render();"
-                placeholder="بحث برقم الحساب، الهاتف، السيريال، أو المشرف..."
+                placeholder="بحث برقم الحساب، الهاتف، السيريال، الشيت، أو المشرف..."
                 class="md:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               <select onchange="state.filterType = this.value; render();"
                 class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
@@ -1908,53 +2330,10 @@
               </select>
             </div>
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-right border-collapse text-xs">
-                <thead>
-                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
-                    <th class="p-3 font-extrabold">التاريخ</th>
-                    <th class="p-3 font-extrabold">النوع</th>
-                    <th class="p-3 font-extrabold">المشرف التابع</th>
-                    <th class="p-3 font-extrabold">رقم الحساب</th>
-                    <th class="p-3 font-extrabold">رقم التليفون</th>
-                    <th class="p-3 font-extrabold">السيريال</th>
-                    <th class="p-3 font-extrabold">نوع الشيت</th>
-                    <th class="p-3 font-extrabold">نوع الجهاز</th>
-                    <th class="p-3 font-extrabold">واتساب</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${filteredReports.length === 0 ? `
-                    <tr><td colspan="9" class="p-6 text-center text-slate-500">لا توجد تقارير مطابقة حالياً.</td></tr>
-                  ` : filteredReports.map(r => {
-                    const supObj = state.users.find(u => u.id === r.supervisorId);
-                    return `
-                      <tr class="border-b border-slate-100 hover:bg-slate-50">
-                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.dateStr || "")}</td>
-                        <td class="p-3 whitespace-nowrap">
-                          <span class="px-2 py-1 rounded-md font-bold ${r.type === "audit" ? "bg-indigo-100 text-indigo-800" : "bg-emerald-100 text-emerald-800"}">
-                            ${escapeHtml(r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "إغلاق طلب الصيانة"))}
-                          </span>
-                        </td>
-                        <td class="p-3 whitespace-nowrap font-bold">${escapeHtml(supObj ? supObj.name : "مشرف")}</td>
-                        <td class="p-3 whitespace-nowrap font-bold text-blue-800">${escapeHtml(r.merchantAccount || "")}</td>
-                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.merchantPhone || "")}</td>
-                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.serialNumber || "")}</td>
-                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.sheetType || "")}</td>
-                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""))}</td>
-                        <td class="p-3 whitespace-nowrap">
-                          ${r.whatsappText ? `
-                            <button type="button" onclick='openWhatsAppWithText(${JSON.stringify(r.whatsappText)})'
-                              class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                              إرسال
-                            </button>
-                          ` : "-"}
-                        </td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
+            <div class="space-y-3">
+              ${filteredReports.length === 0 ? `
+                <div class="p-6 text-center text-slate-500 text-xs bg-slate-50 rounded-2xl">لا توجد تقارير مطابقة حالياً.</div>
+              ` : filteredReports.map(r => renderReportFullCard(r, { allowPreview: true, showSupervisor: true })).join("")}
             </div>
           </div>
         </div>
@@ -1972,7 +2351,7 @@
           <header class="bg-blue-950 text-white px-4 py-3.5 shadow-md">
             <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-lg">⚡</div>
+                ${getFawryLogoSvg("w-11 h-11", true)}
                 <div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-extrabold text-sm md:text-base">نظام صيانة ومتابعة فوري</span>
@@ -1985,18 +2364,31 @@
                 </div>
               </div>
 
-              <button type="button" onclick="logoutUser()"
-                class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">
-                خروج
-              </button>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="installPwaApp()"
+                  class="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 text-xs font-bold transition">
+                  📲 تثبيت التطبيق
+                </button>
+                <button type="button" onclick="openOwnPasswordModal()"
+                  class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">
+                  🔑 تغيير كلمة السر
+                </button>
+                <button type="button" onclick="logoutUser()"
+                  class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">
+                  خروج
+                </button>
+              </div>
             </div>
           </header>
 
           <main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
             ${isAdmin ? renderAdminPanel() : (isRep ? renderRepPanel() : (isManager ? renderManagerPanel() : renderSupervisorPanel()))}
           </main>
+          ${renderCopyrightFooter(false)}
         </div>
         ${renderCameraModal()}
+        ${renderPasswordModal()}
+        ${renderLightboxModal()}
       `;
     }
 
@@ -2006,6 +2398,7 @@
       root.innerHTML = state.currentUser ? renderMainLayout() : renderAuthScreen();
     }
 
+    setupPwaManifestAndServiceWorker();
     loadLocalState();
     initCloudListeners();
     render();
