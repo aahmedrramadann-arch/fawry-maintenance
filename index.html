@@ -4,10 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#004B87" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="صيانة فوري" />
   <meta name="description" content="نظام تقارير صيانة ماكينات نقاط البيع فوري - Fawry POS Field Maintenance Reports" />
   <title>نظام تقارير صيانة ماكينات فوري | POS Field Reports</title>
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23004B87'/%3E%3Cpath d='M110 140C110 112 132 90 160 90H340L312 145H172C163 145 156 152 156 161V205H296L268 260H156V415H110V140Z' fill='%23FFD200'/%3E%3Ccircle cx='355' cy='345' r='82' fill='%23FFD200'/%3E%3Cpath d='M330 345L348 363L384 327' stroke='%23003366' stroke-width='18' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" />
   <link id="pwaManifestLink" rel="manifest" />
   <script>
     (function() {
@@ -33,6 +37,9 @@
       const icon192 = createSolidPngBase64(192);
       const icon512 = createSolidPngBase64(512);
 
+      const appleIconEl = document.getElementById("appleTouchIcon");
+      if (appleIconEl) appleIconEl.href = icon192;
+
       const manifest = {
         name: "تقارير صيانة ماكينات فوري",
         short_name: "صيانة فوري",
@@ -40,6 +47,7 @@
         start_url: "./",
         scope: "./",
         display: "standalone",
+        orientation: "portrait",
         background_color: "#004B87",
         theme_color: "#004B87",
         dir: "rtl",
@@ -53,6 +61,35 @@
       const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
       const el = document.getElementById("pwaManifestLink");
       if (el) el.href = URL.createObjectURL(blob);
+
+      if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+        const swCode = `
+          const CACHE_NAME = 'fawry-pos-app-v1';
+          self.addEventListener('install', event => {
+            event.waitUntil(
+              caches.open(CACHE_NAME).then(cache => cache.addAll(['./']))
+            );
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', event => {
+            event.waitUntil(
+              caches.keys().then(keys => Promise.all(
+                keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+              ))
+            );
+            self.clients.claim();
+          });
+          self.addEventListener('fetch', event => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              fetch(event.request).catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: "application/javascript" });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
     })();
   </script>
 
@@ -84,7 +121,11 @@
     body {
       font-family: 'Cairo', sans-serif;
       background-color: #f1f5f9;
+      overflow-x: hidden;
       -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      max-width: 100%;
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #e2e8f0; }
@@ -98,82 +139,123 @@
       50% { border-color: rgba(255, 255, 255, 0.5); }
     }
     .animate-guide { animation: pulse-border 2s infinite; }
+    .fawry-hero-banner {
+      background: linear-gradient(125deg, #003366 0%, #004B87 58%, #0062ad 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .fawry-hero-banner::after {
+      content: "";
+      position: absolute;
+      top: -40px;
+      left: -40px;
+      width: 170px;
+      height: 170px;
+      background: radial-gradient(circle, rgba(255, 210, 0, 0.24) 0%, rgba(255, 210, 0, 0) 70%);
+      pointer-events: none;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col text-slate-800">
 
-  <header class="bg-gradient-to-l from-fawryBlue to-fawryDark text-white shadow-lg sticky top-0 z-30">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3">
-        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-2xl shadow-md border-2 border-fawryYellow shrink-0">
-          <div class="flex items-center gap-1.5">
-            <svg viewBox="0 0 135 44" class="h-8 sm:h-9 w-auto" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="شعار فوري">
-              <path d="M6 12C6 7.58172 9.58172 4 14 4H34L30 11H15C13.3431 11 12 12.3431 12 14V18H28L24 25H12V39H6V12Z" fill="#FFD200"/>
-              <path d="M31 13H39L34 23H26L31 13Z" fill="#004B87"/>
-              <text x="41" y="30" fill="#004B87" font-family="Cairo, Arial, sans-serif" font-weight="900" font-size="25" letter-spacing="-0.5">Fawry</text>
-            </svg>
-          </div>
-          <div class="w-[1.5px] h-7 bg-slate-200"></div>
-          <div class="flex items-center gap-1.5 text-fawryDark">
-            <div class="w-7 h-7 rounded-xl bg-fawryBlue text-fawryYellow flex items-center justify-center shadow-inner">
-              <i class="fa-solid fa-screwdriver-wrench text-xs"></i>
-            </div>
-            <div class="leading-none">
-              <span class="block text-[11px] sm:text-xs font-black text-fawryDark">قسم الصيانة</span>
-              <span class="block text-[9px] font-bold text-slate-500 mt-0.5">POS Support</span>
-            </div>
+  <header class="bg-gradient-to-l from-fawryBlue to-fawryDark text-white shadow-lg sticky top-0 z-30 border-b-2 border-fawryYellow">
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="bg-white rounded-xl px-2.5 py-1.5 shadow flex items-center gap-1.5 shrink-0">
+          <span class="font-black text-fawryBlue text-sm sm:text-base tracking-tight">fawry</span>
+          <span class="w-1.5 h-5 rounded-full bg-fawryYellow inline-block"></span>
+          <div class="leading-none">
+            <span class="block text-[10px] sm:text-xs font-black text-fawryDark">قسم الصيانة</span>
+            <span class="block text-[8px] font-bold text-slate-500 mt-0.5">POS Support</span>
           </div>
         </div>
 
-        <div class="hidden sm:block">
-          <h1 class="font-extrabold text-base leading-tight text-white">تقارير صيانة الماكينات</h1>
-          <p class="text-[11px] text-blue-200 mt-0.5 flex items-center gap-1.5" id="liveClock">جاري تحميل الوقت...</p>
+        <div class="hidden sm:block min-w-0">
+          <h1 class="font-extrabold text-base leading-tight text-white truncate">تقارير صيانة الماكينات</h1>
+          <p class="text-[11px] text-blue-200 mt-0.5 flex items-center gap-1.5 truncate" id="liveClock">جاري تحميل الوقت...</p>
         </div>
       </div>
 
-      <div class="flex bg-blue-950/60 p-1 rounded-xl border border-blue-700/50 shrink-0">
-        <button type="button" id="tabBtnForm" onclick="switchTab('form')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-fawryYellow text-fawryDark shadow transition-all flex items-center gap-1.5">
-          <i class="fa-solid fa-file-pen"></i>
-          <span>تقرير جديد</span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="installAppBtn" onclick="triggerInstallApp()" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold shadow transition-all flex items-center gap-1">
+          <i class="fa-solid fa-download"></i>
+          <span>تثبيت الأبلكيشن</span>
         </button>
-        <button type="button" id="tabBtnHistory" onclick="switchTab('history')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-blue-100 hover:text-white transition-all flex items-center gap-1.5">
-          <i class="fa-solid fa-clock-rotate-left"></i>
-          <span>السجل</span>
-          <span id="historyCountBadge" class="bg-blue-800 text-white text-[11px] px-1.5 py-0.2 rounded-full">0</span>
-        </button>
+
+        <div class="flex bg-blue-950/60 p-1 rounded-xl border border-blue-700/50 shrink-0">
+          <button type="button" id="tabBtnForm" onclick="switchTab('form')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-fawryYellow text-fawryDark shadow transition-all flex items-center gap-1">
+            <i class="fa-solid fa-file-pen"></i>
+            <span>تقرير جديد</span>
+          </button>
+          <button type="button" id="tabBtnHistory" onclick="switchTab('history')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-blue-100 hover:text-white transition-all flex items-center gap-1">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>السجل</span>
+            <span id="historyCountBadge" class="bg-blue-800 text-white text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
   <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
 
-  <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-5 pb-24">
-    <section id="viewForm" class="space-y-5">
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-blue-50 text-fawryBlue flex items-center justify-center font-bold">
-            <i class="fa-solid fa-hashtag"></i>
-          </div>
-          <div>
-            <span class="text-xs text-slate-500 block">رقم مرجع الزيارة</span>
-            <span id="reportIdDisplay" class="font-extrabold text-fawryBlue text-base tracking-wider">FWR-2026-1001</span>
-          </div>
+  <main class="flex-1 max-w-4xl w-full mx-auto px-2.5 sm:px-4 py-3.5 sm:py-5 pb-20">
+    <div class="fawry-hero-banner rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 text-white shadow-md border border-blue-400/30 mb-4 sm:mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 relative z-10 min-w-0">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-fawryYellow text-fawryDark flex items-center justify-center shadow-lg shrink-0 border-2 border-white">
+          <i class="fa-solid fa-screwdriver-wrench text-lg sm:text-2xl"></i>
         </div>
-        <button type="button" onclick="resetForm(true)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+        <div class="min-w-0">
+          <div class="inline-flex items-center gap-1.5 bg-white/15 border border-fawryYellow/50 text-fawryYellow text-[10px] sm:text-[11px] font-extrabold px-2.5 py-0.5 rounded-full mb-1">
+            <span class="w-2 h-2 rounded-full bg-fawryYellow"></span>
+            <span>فوري • قسم الصيانة</span>
+          </div>
+          <h2 class="font-black text-sm sm:text-lg leading-snug text-white">
+            تطبيق مصمم لفوري — قسم الصيانة
+          </h2>
+          <p class="text-[11px] sm:text-xs text-blue-100 mt-0.5 leading-relaxed">
+            إعداد وإرسال تقارير إغلاق طلبات الصيانة وتقارير الأوديت الميدانية بسرعة ودقة
+          </p>
+        </div>
+      </div>
+
+      <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 relative z-10 border-t sm:border-t-0 border-white/15 pt-2.5 sm:pt-0">
+        <button type="button" onclick="openInstallGuideModal()" class="bg-fawryYellow text-fawryDark hover:bg-fawryGold text-[11px] sm:text-xs font-black px-2.5 sm:px-3 py-1 rounded-xl shadow-sm shrink-0 flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span>تثبيت كأبلكيشن</span>
+        </button>
+        <span class="text-[10px] text-blue-100 font-semibold sm:hidden truncate" id="mobileClock"></span>
+      </div>
+    </div>
+
+    <section id="viewForm" class="space-y-4 sm:space-y-5">
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 flex-1 min-w-0">
+          <div class="flex items-center gap-2 text-fawryDark shrink-0">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-fawryYellow/30 text-fawryDark flex items-center justify-center font-bold shrink-0">
+              <i class="fa-solid fa-clipboard-list"></i>
+            </div>
+            <div>
+              <label for="reportTypeSelect" class="block text-xs font-extrabold text-slate-800">اختر نوع التقرير</label>
+              <span class="block text-[10px] sm:text-[11px] text-slate-500">تحديد صيغة الإرسال حسب المطلوب</span>
+            </div>
+          </div>
+          <select id="reportTypeSelect" onchange="handleReportTypeChange()"
+            class="w-full sm:max-w-xs px-3 py-2.5 bg-slate-50 border-2 border-fawryBlue/40 rounded-xl text-xs sm:text-sm font-extrabold text-fawryDark focus:bg-white focus:border-fawryBlue outline-none transition">
+            <option value="تقرير إغلاق طلب الصيانة" selected>تقرير إغلاق طلب الصيانة</option>
+            <option value="تقرير أوديت">تقرير أوديت</option>
+          </select>
+        </div>
+        <button type="button" onclick="resetForm(true)" class="w-full sm:w-auto text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-2 rounded-xl transition flex items-center justify-center gap-1.5 shrink-0">
           <i class="fa-solid fa-rotate-right"></i>
           <span>تقرير جديد</span>
         </button>
       </div>
 
-      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
-        <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span class="w-7 h-7 rounded-lg bg-fawryBlue text-white text-xs font-bold flex items-center justify-center">1</span>
-          <h2 class="font-bold text-base text-slate-800">بيانات الفني وجهة الإرسال (واتساب)</h2>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم فني الصيانة <span class="text-red-500">*</span></label>
+      <div class="bg-white rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+          <div id="fieldTechName">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم موظف الصيانة <span class="text-red-500">*</span></label>
             <div class="relative">
               <i class="fa-solid fa-user-gear absolute right-3.5 top-3.5 text-slate-400"></i>
               <input type="text" id="techName" placeholder="اكتب اسمك (يحفظ تلقائياً)" oninput="savePreferences(); updatePreview();"
@@ -181,7 +263,7 @@
             </div>
           </div>
 
-          <div>
+          <div id="fieldTechHrId">
             <label class="block text-xs font-bold text-slate-700 mb-1.5">الرقم الوظيفي (HR ID) <span class="text-red-500">*</span></label>
             <div class="relative">
               <i class="fa-solid fa-id-badge absolute right-3.5 top-3.5 text-slate-400"></i>
@@ -190,50 +272,13 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم واتساب المشرف / أو اختيار جروب</label>
-            <div class="flex gap-2">
-              <div class="relative flex-1">
-                <i class="fa-brands fa-whatsapp absolute right-3.5 top-3 text-emerald-600 text-base"></i>
-                <input type="tel" id="waNumber" placeholder="2010xxxxxxxx (اتركه فارغاً لاختيار جروب)" oninput="savePreferences()"
-                  class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-left dir-ltr focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
-              </div>
-            </div>
-            <p class="text-[11px] text-slate-500 mt-1">
-              <i class="fa-solid fa-circle-info text-fawryBlue"></i>
-              لو هتبعت على <strong>جروب التيم</strong> سيب الخانة فاضية، هيفتح لك واتساب تختار الجروب مباشرة.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
-        <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span class="w-7 h-7 rounded-lg bg-fawryBlue text-white text-xs font-bold flex items-center justify-center">2</span>
-          <h2 class="font-bold text-base text-slate-800">بيانات التاجر والماكينة</h2>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم التاجر / المحل <span class="text-red-500">*</span></label>
-            <div class="relative">
-              <i class="fa-solid fa-store absolute right-3.5 top-3.5 text-slate-400"></i>
-              <input type="text" id="merchantName" placeholder="مثال: سوبر ماركت الأمانة" oninput="updatePreview()"
-                class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition" />
-            </div>
+          <div class="hidden">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم التاجر / المحل</label>
+            <input type="text" id="merchantName" oninput="updatePreview()" />
           </div>
 
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم تليفون التاجر</label>
-            <div class="relative">
-              <i class="fa-solid fa-phone absolute right-3.5 top-3.5 text-slate-400"></i>
-              <input type="tel" id="merchantPhone" placeholder="01xxxxxxxxx" oninput="updatePreview()"
-                class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-left dir-ltr font-mono focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition" />
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">كود التاجر / رقم الحساب (MID)</label>
+          <div id="fieldMerchantCode">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم حساب التاجر</label>
             <div class="relative">
               <i class="fa-solid fa-id-card absolute right-3.5 top-3.5 text-slate-400"></i>
               <input type="text" id="merchantCode" placeholder="مثال: 9045123 (يجلب بيانات التاجر تلقائياً)" oninput="handleMerchantCodeAutoFill(); updatePreview();"
@@ -241,12 +286,30 @@
             </div>
             <p id="autoFillHint" class="hidden text-[11px] text-emerald-700 font-bold mt-1 flex items-center gap-1">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
-              <span>تم جلب بيانات التاجر والماكينة من الزيارة السابقة تلقائياً!</span>
+              <span>تم جلب بيانات التاجر والجهاز من الزيارة السابقة تلقائياً!</span>
             </p>
           </div>
 
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع / موديل الجهاز <span class="text-red-500">*</span></label>
+          <div id="fieldSerialNumber">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم سريال الجهاز <span class="text-red-500">*</span></label>
+            <div class="relative">
+              <i class="fa-solid fa-barcode absolute right-3.5 top-3.5 text-slate-400"></i>
+              <input type="text" id="serialNumber" placeholder="اكتب السيريال أو آخر 8 أرقام" oninput="updatePreview()"
+                class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition" />
+            </div>
+          </div>
+
+          <div id="fieldMerchantPhone">
+            <label id="merchantPhoneLabel" class="block text-xs font-bold text-slate-700 mb-1.5">رقم تليفون التاجر</label>
+            <div class="relative">
+              <i class="fa-solid fa-phone absolute right-3.5 top-3.5 text-slate-400"></i>
+              <input type="tel" id="merchantPhone" placeholder="01xxxxxxxxx" oninput="updatePreview()"
+                class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-left dir-ltr font-mono focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition" />
+            </div>
+          </div>
+
+          <div id="fieldMachineModel">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع موديل الجهاز <span class="text-red-500">*</span></label>
             <div class="relative">
               <i class="fa-solid fa-mobile-screen-button absolute right-3.5 top-3.5 text-slate-400"></i>
               <select id="machineModel" onchange="updatePreview()"
@@ -260,16 +323,7 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">الرقم التسلسلي للماكينة (Serial) <span class="text-red-500">*</span></label>
-            <div class="relative">
-              <i class="fa-solid fa-barcode absolute right-3.5 top-3.5 text-slate-400"></i>
-              <input type="text" id="serialNumber" placeholder="اكتب السيريال أو آخر 8 أرقام" oninput="updatePreview()"
-                class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition" />
-            </div>
-          </div>
-
-          <div>
+          <div id="fieldMachineDepartment">
             <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع قسم الجهاز <span class="text-red-500">*</span></label>
             <div class="relative">
               <i class="fa-solid fa-layer-group absolute right-3.5 top-3.5 text-slate-400"></i>
@@ -284,7 +338,7 @@
             </div>
           </div>
 
-          <div>
+          <div id="fieldSheetType">
             <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع الشيت <span class="text-red-500">*</span></label>
             <div class="relative">
               <i class="fa-solid fa-file-lines absolute right-3.5 top-3.5 text-slate-400"></i>
@@ -298,7 +352,7 @@
             </div>
           </div>
 
-          <div>
+          <div id="fieldReplaceStatus">
             <label class="block text-xs font-bold text-slate-700 mb-1.5">حالة الربليس <span class="text-red-500">*</span></label>
             <div class="relative">
               <i class="fa-solid fa-repeat absolute right-3.5 top-3.5 text-amber-600"></i>
@@ -337,8 +391,8 @@
             </div>
           </div>
 
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">حالة الماكينة بعد الزيارة</label>
+          <div id="fieldVisitStatus" class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">حالة الماكينة بعد الصيانة</label>
             <div class="relative">
               <i class="fa-solid fa-circle-check absolute right-3.5 top-3.5 text-emerald-600"></i>
               <select id="visitStatus" onchange="updatePreview()"
@@ -352,94 +406,116 @@
             </div>
           </div>
 
-          <div class="sm:col-span-2 bg-blue-50/60 border-2 border-blue-200 rounded-2xl p-3.5 sm:p-4 space-y-3">
+          <div id="fieldFaults" class="sm:col-span-2 bg-blue-50/60 border-2 border-blue-200 rounded-2xl p-3 sm:p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="block text-sm font-extrabold text-fawryDark flex items-center gap-1.5">
+              <label class="block text-xs sm:text-sm font-extrabold text-fawryDark flex flex-wrap items-center gap-1.5">
                 <i class="fa-solid fa-wrench text-fawryBlue"></i>
                 <span>نوع الزيارة أو العطل <span class="text-red-500">*</span></span>
-                <span class="text-[11px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-lg border border-slate-200">اختر مشكلة أو أكثر</span>
+                <span class="text-[10px] sm:text-[11px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-lg border border-slate-200">اختر مشكلة أو أكثر</span>
               </label>
               <div class="flex items-center gap-2">
-                <span id="selectedFaultsBadge" class="text-xs bg-fawryBlue text-white px-3 py-1 rounded-full font-extrabold shadow-sm">المختار: 0</span>
+                <span id="selectedFaultsBadge" class="text-[11px] sm:text-xs bg-fawryBlue text-white px-2.5 py-1 rounded-full font-extrabold shadow-sm">المختار: 0</span>
                 <button type="button" onclick="clearSelectedFaults()" class="text-[11px] bg-white hover:bg-red-50 text-red-600 border border-red-200 px-2.5 py-1 rounded-full font-bold transition">مسح الاختيارات</button>
               </div>
             </div>
             <div id="faultChipsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
           </div>
 
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">ملاحظات إضافية / ما تم تنفيذه</label>
-            <textarea id="visitNotes" rows="2" placeholder="اكتب أي تفاصيل إضافية عن الصيانة..." oninput="updatePreview()"
+          <div id="fieldAuditReason" class="sm:col-span-2 hidden bg-amber-50/70 border-2 border-amber-300 rounded-2xl p-3.5">
+            <label class="block text-xs font-extrabold text-amber-950 mb-1.5 flex items-center gap-1.5">
+              <i class="fa-solid fa-pen-to-square text-amber-600"></i>
+              <span>سبب عدم إغلاق طلب الصيانة <span class="text-red-500">*</span></span>
+            </label>
+            <textarea id="auditCloseReason" rows="2" placeholder="اكتب يدويًا سبب عدم إغلاق طلب الصيانة..." oninput="updatePreview()"
+              class="w-full px-3 py-2.5 bg-white border border-amber-400 rounded-xl text-sm focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-amber-200 outline-none transition"></textarea>
+          </div>
+
+          <div id="fieldNotes" class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">الملاحظات</label>
+            <textarea id="visitNotes" rows="2" placeholder="اكتب الملاحظات..." oninput="updatePreview()"
               class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:border-fawryBlue focus:ring-2 focus:ring-blue-100 outline-none transition"></textarea>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم واتساب المشرف / أو اختيار جروب (اختياري)</label>
+            <div class="relative">
+              <i class="fa-brands fa-whatsapp absolute right-3.5 top-3 text-emerald-600 text-base"></i>
+              <input type="tel" id="waNumber" placeholder="2010xxxxxxxx (اتركه فارغاً لاختيار جروب)" oninput="savePreferences()"
+                class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-left dir-ltr focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none transition" />
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">
+              <i class="fa-solid fa-circle-info text-fawryBlue"></i>
+              لو هتبعت على <strong>جروب التيم</strong> سيب الخانة فاضية، هيفتح لك واتساب تختار الجروب مباشرة.
+            </p>
           </div>
         </div>
       </div>
 
       <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span class="w-7 h-7 rounded-lg bg-fawryBlue text-white text-xs font-bold flex items-center justify-center">3</span>
-          <h2 class="font-bold text-base text-slate-800">توثيق الزيارة بالصور (تصوير مباشر)</h2>
+          <span class="w-7 h-7 rounded-lg bg-fawryBlue text-white text-xs font-bold flex items-center justify-center">2</span>
+          <h2 class="font-bold text-base text-slate-800">إرفاق الصور (تصوير مباشر)</h2>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
           <div class="border-2 border-dashed border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-between gap-2 bg-slate-50/70">
-            <span class="text-xs font-extrabold text-fawryDark">1. صورة الماكينة / السيريال</span>
-            <div id="previewBox_machine" class="w-full h-36 rounded-xl bg-slate-200/70 flex flex-col items-center justify-center text-slate-400 overflow-hidden relative">
+            <span class="text-xs font-extrabold text-fawryDark text-center">1. صورة الماكينة / السيريال</span>
+            <div id="previewBox_machine" class="w-full h-32 sm:h-36 rounded-xl bg-slate-200/70 flex flex-col items-center justify-center text-slate-400 overflow-hidden relative">
               <i class="fa-solid fa-camera text-2xl mb-1"></i>
               <span class="text-[11px]">لم يتم التقاط صورة</span>
             </div>
-            <div class="flex gap-2 w-full">
-              <button type="button" onclick="openLiveCamera('machine', 'تصوير الماكينة / السيريال')" class="flex-1 bg-fawryBlue hover:bg-fawryDark text-white text-xs font-bold py-2 px-2 rounded-xl flex items-center justify-center gap-1 transition">
+            <div class="flex gap-1.5 w-full">
+              <button type="button" onclick="openLiveCamera('machine', 'تصوير الماكينة / السيريال')" class="flex-1 bg-fawryBlue hover:bg-fawryDark text-white text-[11px] sm:text-xs font-bold py-2 px-2 rounded-xl flex items-center justify-center gap-1 transition">
                 <i class="fa-solid fa-camera"></i>
                 <span>كاميرا مباشرة</span>
               </button>
-              <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold py-2 px-2.5 rounded-xl cursor-pointer flex items-center justify-center" title="اختيار من المعرض">
+              <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold py-2 px-2.5 rounded-xl cursor-pointer flex items-center justify-center shrink-0" title="اختيار من المعرض">
                 <i class="fa-regular fa-image"></i>
                 <input type="file" accept="image/*" class="hidden" onchange="handleFileUpload(event, 'machine')" />
               </label>
-              <button type="button" id="delBtn_machine" onclick="removePhoto('machine')" class="hidden bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2 px-2.5 rounded-xl">
+              <button type="button" id="delBtn_machine" onclick="removePhoto('machine')" class="hidden bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2 px-2.5 rounded-xl shrink-0">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
           </div>
 
           <div class="border-2 border-dashed border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-between gap-2 bg-slate-50/70">
-            <span class="text-xs font-extrabold text-fawryDark">2. صورة الإيصال / المحضر</span>
-            <div id="previewBox_receipt" class="w-full h-36 rounded-xl bg-slate-200/70 flex flex-col items-center justify-center text-slate-400 overflow-hidden relative">
+            <span class="text-xs font-extrabold text-fawryDark text-center">2. صورة الإيصال / المحضر</span>
+            <div id="previewBox_receipt" class="w-full h-32 sm:h-36 rounded-xl bg-slate-200/70 flex flex-col items-center justify-center text-slate-400 overflow-hidden relative">
               <i class="fa-solid fa-receipt text-2xl mb-1"></i>
               <span class="text-[11px]">لم يتم التقاط صورة</span>
             </div>
-            <div class="flex gap-2 w-full">
-              <button type="button" onclick="openLiveCamera('receipt', 'تصوير الإيصال / المحضر')" class="flex-1 bg-fawryBlue hover:bg-fawryDark text-white text-xs font-bold py-2 px-2 rounded-xl flex items-center justify-center gap-1 transition">
+            <div class="flex gap-1.5 w-full">
+              <button type="button" onclick="openLiveCamera('receipt', 'تصوير الإيصال / المحضر')" class="flex-1 bg-fawryBlue hover:bg-fawryDark text-white text-[11px] sm:text-xs font-bold py-2 px-2 rounded-xl flex items-center justify-center gap-1 transition">
                 <i class="fa-solid fa-camera"></i>
                 <span>كاميرا مباشرة</span>
               </button>
-              <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold py-2 px-2.5 rounded-xl cursor-pointer flex items-center justify-center" title="اختيار من المعرض">
+              <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold py-2 px-2.5 rounded-xl cursor-pointer flex items-center justify-center shrink-0" title="اختيار من المعرض">
                 <i class="fa-regular fa-image"></i>
                 <input type="file" accept="image/*" class="hidden" onchange="handleFileUpload(event, 'receipt')" />
               </label>
-              <button type="button" id="delBtn_receipt" onclick="removePhoto('receipt')" class="hidden bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2 px-2.5 rounded-xl">
+              <button type="button" id="delBtn_receipt" onclick="removePhoto('receipt')" class="hidden bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2 px-2.5 rounded-xl shrink-0">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
           </div>
 
           <div class="border-2 border-dashed border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-between gap-2 bg-slate-50/70">
-            <span class="text-xs font-extrabold text-fawryDark">3. صورة إضافية (اختياري)</span>
-            <div id="previewBox_extra" class="w-full h-36 rounded-xl bg-slate-200/70 flex flex-col items-center justify-center text-slate-400 overflow-hidden relative">
+            <span class="text-xs font-extrabold text-fawryDark text-center">3. صورة إضافية (اختياري)</span>
+            <div id="previewBox_extra" class="w-full h-32 sm:h-36 rounded-xl bg-slate-200/70 flex flex-col items-center justify-center text-slate-400 overflow-hidden relative">
               <i class="fa-solid fa-images text-2xl mb-1"></i>
               <span class="text-[11px]">لم يتم التقاط صورة</span>
             </div>
-            <div class="flex gap-2 w-full">
-              <button type="button" onclick="openLiveCamera('extra', 'تصوير صورة إضافية')" class="flex-1 bg-fawryBlue hover:bg-fawryDark text-white text-xs font-bold py-2 px-2 rounded-xl flex items-center justify-center gap-1 transition">
+            <div class="flex gap-1.5 w-full">
+              <button type="button" onclick="openLiveCamera('extra', 'تصوير صورة إضافية')" class="flex-1 bg-fawryBlue hover:bg-fawryDark text-white text-[11px] sm:text-xs font-bold py-2 px-2 rounded-xl flex items-center justify-center gap-1 transition">
                 <i class="fa-solid fa-camera"></i>
                 <span>كاميرا مباشرة</span>
               </button>
-              <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold py-2 px-2.5 rounded-xl cursor-pointer flex items-center justify-center" title="اختيار من المعرض">
+              <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold py-2 px-2.5 rounded-xl cursor-pointer flex items-center justify-center shrink-0" title="اختيار من المعرض">
                 <i class="fa-regular fa-image"></i>
                 <input type="file" accept="image/*" class="hidden" onchange="handleFileUpload(event, 'extra')" />
               </label>
-              <button type="button" id="delBtn_extra" onclick="removePhoto('extra')" class="hidden bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2 px-2.5 rounded-xl">
+              <button type="button" id="delBtn_extra" onclick="removePhoto('extra')" class="hidden bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2 px-2.5 rounded-xl shrink-0">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
@@ -447,26 +523,26 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+      <div class="bg-white rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div class="flex items-center gap-2">
-            <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
+            <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
               <i class="fa-brands fa-whatsapp"></i>
             </span>
-            <h2 class="font-bold text-base text-slate-800">معاينة التقرير الجاهز للإرسال</h2>
+            <h2 class="font-bold text-sm sm:text-base text-slate-800">معاينة التقرير الجاهز للإرسال</h2>
           </div>
-          <button type="button" onclick="copyReportText()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+          <button type="button" onclick="copyReportText()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shrink-0">
             <i class="fa-regular fa-copy"></i>
             <span>نسخ النص</span>
           </button>
         </div>
 
-        <div class="bg-[#e7ffdb] border border-[#c6e9b6] rounded-2xl p-4 text-slate-800 text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium shadow-inner" id="whatsappPreviewBox"></div>
+        <div class="bg-[#e7ffdb] border border-[#c6e9b6] rounded-2xl p-3.5 sm:p-4 text-slate-800 text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium shadow-inner break-words" id="whatsappPreviewBox"></div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <button type="button" onclick="submitAndSendWhatsApp(true)"
-            class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2.5 text-sm sm:text-base transition">
-            <i class="fa-brands fa-whatsapp text-xl"></i>
+            class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 text-xs sm:text-base transition">
+            <i class="fa-brands fa-whatsapp text-lg sm:text-xl"></i>
             <span>حفظ وإرسال التقرير والصور لواتساب</span>
           </button>
 
@@ -539,6 +615,40 @@
       </button>
     </div>
   </footer>
+
+  <div id="installGuideModal" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4" onclick="closeInstallGuideModal()">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5 text-fawryDark">
+          <div class="w-9 h-9 rounded-xl bg-fawryYellow/30 text-fawryDark flex items-center justify-center">
+            <i class="fa-solid fa-mobile-screen-button text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-sm sm:text-base">تثبيت البرنامج كأبلكيشن على جهازك</h3>
+            <p class="text-[11px] text-slate-500">يظهر بأيقونة مستقلة بدون شريط متصفح</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeInstallGuideModal()" class="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-lg flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-700 leading-relaxed">
+        <div class="bg-blue-50/80 border border-blue-200 rounded-xl p-3">
+          <p class="font-extrabold text-fawryDark mb-1">📱 على الموبايل (أندرويد أو آيفون):</p>
+          <p>افتح الرابط في <strong>Chrome</strong> أو <strong>Safari</strong>، ثم اضغط على القائمة (<strong>⋮</strong> أو زر <strong>مشاركة</strong>) واختر <strong>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</strong>.</p>
+        </div>
+        <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3">
+          <p class="font-extrabold text-amber-950 mb-1">💻 على الكمبيوتر (Windows / Mac):</p>
+          <p>افتح الرابط في <strong>Chrome</strong> أو <strong>Edge</strong>، ثم اضغط على أيقونة التثبيت في شريط العنوان أو القائمة واختر <strong>تثبيت التطبيق (Install app)</strong>.</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeInstallGuideModal()" class="px-4 py-2 rounded-xl bg-fawryBlue hover:bg-fawryDark text-white text-xs font-bold">تمام، فهمت</button>
+      </div>
+    </div>
+  </div>
 
   <div id="creatorRightsModal" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
@@ -649,6 +759,7 @@
 
     let currentReportId = '';
     let capturedPhotos = { machine: null, receipt: null, extra: null };
+    let deferredInstallPrompt = null;
 
     const FAULT_OPTIONS = [
       'سوفت', 'سوكت', 'مدخل كروت الفيزا والكهرباء', 'شاشة',
@@ -662,6 +773,49 @@
     let cameraStream = null;
     let currentFacingMode = 'environment';
 
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const installBtn = document.getElementById('installAppBtn');
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const installBtn = document.getElementById('installAppBtn');
+      if (installBtn) installBtn.classList.add('hidden');
+      showToast('تم تثبيت تطبيق صيانة فوري بنجاح 🎉', 'success');
+    });
+
+    async function triggerInstallApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          document.getElementById('installAppBtn')?.classList.add('hidden');
+        }
+      } else {
+        openInstallGuideModal();
+      }
+    }
+
+    function openInstallGuideModal() {
+      const modal = document.getElementById('installGuideModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeInstallGuideModal() {
+      const modal = document.getElementById('installGuideModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       updateClock();
       setInterval(updateClock, 1000);
@@ -670,17 +824,56 @@
       renderFaultChips();
       generateNewReportId();
       handleReplaceStatusChange();
+      handleReportTypeChange();
       updatePreview();
       updateHistoryBadge();
     });
 
     function updateClock() {
       const clockEl = document.getElementById('liveClock');
-      if (!clockEl) return;
-      clockEl.textContent = new Date().toLocaleString('ar-EG', {
-        weekday: 'long', year: 'numeric', month: 'short', day: 'numeric',
-        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      const mobileClockEl = document.getElementById('mobileClock');
+      const now = new Date();
+      const formatted = now.toLocaleString('ar-EG', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
       });
+      if (clockEl) clockEl.textContent = formatted;
+      if (mobileClockEl) mobileClockEl.textContent = formatted;
+    }
+
+    function handleReportTypeChange() {
+      const isAudit = getSelectedReportType() === 'تقرير أوديت';
+      const phoneLabel = document.getElementById('merchantPhoneLabel');
+      const phoneInput = document.getElementById('merchantPhone');
+
+      document.getElementById('fieldMachineModel')?.classList.toggle('hidden', isAudit);
+      document.getElementById('fieldReplaceStatus')?.classList.toggle('hidden', isAudit);
+      document.getElementById('fieldVisitStatus')?.classList.toggle('hidden', isAudit);
+      document.getElementById('fieldFaults')?.classList.toggle('hidden', isAudit);
+      document.getElementById('fieldNotes')?.classList.toggle('hidden', isAudit);
+      document.getElementById('fieldAuditReason')?.classList.toggle('hidden', !isAudit);
+
+      if (isAudit) {
+        document.getElementById('replaceSerialContainer')?.classList.add('hidden');
+        document.getElementById('otherMachineSerialContainer')?.classList.add('hidden');
+        if (phoneLabel) phoneLabel.textContent = 'رقم تليفون العميل';
+        if (phoneInput) phoneInput.placeholder = '01xxxxxxxxx (رقم تليفون العميل)';
+      } else {
+        if (phoneLabel) phoneLabel.textContent = 'رقم تليفون التاجر';
+        if (phoneInput) phoneInput.placeholder = '01xxxxxxxxx';
+        handleReplaceStatusChange();
+      }
+
+      updatePreview();
+    }
+
+    function getSelectedReportType() {
+      return document.getElementById('reportTypeSelect')?.value || 'تقرير إغلاق طلب الصيانة';
     }
 
     function savePreferences() {
@@ -806,28 +999,75 @@
       const codeInput = document.getElementById('merchantCode');
       const hintEl = document.getElementById('autoFillHint');
       if (!codeInput) return;
-      const code = codeInput.value.trim();
-      if (!code) {
+
+      const rawCode = codeInput.value.trim();
+      const normalizedCode = rawCode.replace(/\s+/g, '').toLowerCase();
+
+      if (!normalizedCode) {
         lastAutoFilledCode = '';
         if (hintEl) hintEl.classList.add('hidden');
         return;
       }
+
       try {
         const reports = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || '[]');
-        const matchedReport = reports.find(r => (r.merchantCode || '').trim().toLowerCase() === code.toLowerCase());
+
+        let matchedReport = reports.find(r =>
+          (r.merchantCode || '').replace(/\s+/g, '').toLowerCase() === normalizedCode
+        );
+
+        if (!matchedReport && normalizedCode.length >= 4) {
+          matchedReport = reports.find(r =>
+            (r.merchantCode || '').replace(/\s+/g, '').toLowerCase().includes(normalizedCode)
+          );
+        }
+
         if (matchedReport) {
           const latestSerial = matchedReport.replaceSerial || matchedReport.serialNumber || '';
-          if (latestSerial && document.getElementById('serialNumber')) document.getElementById('serialNumber').value = latestSerial;
-          if (matchedReport.machineDepartment && document.getElementById('machineDepartment')) document.getElementById('machineDepartment').value = matchedReport.machineDepartment;
-          if (matchedReport.merchantPhone && document.getElementById('merchantPhone')) document.getElementById('merchantPhone').value = matchedReport.merchantPhone;
-          if (matchedReport.merchantName && document.getElementById('merchantName') && !document.getElementById('merchantName').value.trim()) {
-            document.getElementById('merchantName').value = matchedReport.merchantName;
+          const serialEl = document.getElementById('serialNumber');
+          const modelEl = document.getElementById('machineModel');
+          const deptEl = document.getElementById('machineDepartment');
+          const sheetEl = document.getElementById('sheetType');
+          const replaceStatusEl = document.getElementById('replaceStatus');
+          const phoneEl = document.getElementById('merchantPhone');
+          const nameEl = document.getElementById('merchantName');
+
+          if (latestSerial && serialEl) serialEl.value = latestSerial;
+
+          if (matchedReport.machineModel && modelEl) {
+            const hasModelOption = Array.from(modelEl.options).some(opt => opt.value === matchedReport.machineModel);
+            if (hasModelOption) modelEl.value = matchedReport.machineModel;
           }
-          if (matchedReport.machineModel && document.getElementById('machineModel')) document.getElementById('machineModel').value = matchedReport.machineModel;
-          if (hintEl) hintEl.classList.remove('hidden');
-          if (lastAutoFilledCode !== code) {
-            lastAutoFilledCode = code;
-            showToast('تم استرجاع بيانات التاجر والجهاز تلقائياً ✨', 'info');
+
+          if (matchedReport.machineDepartment && deptEl) {
+            const hasDeptOption = Array.from(deptEl.options).some(opt => opt.value === matchedReport.machineDepartment);
+            if (hasDeptOption) deptEl.value = matchedReport.machineDepartment;
+          }
+
+          if (matchedReport.sheetType && sheetEl) {
+            const hasSheetOption = Array.from(sheetEl.options).some(opt => opt.value === matchedReport.sheetType);
+            if (hasSheetOption) sheetEl.value = matchedReport.sheetType;
+          }
+
+          if (matchedReport.replaceStatus && replaceStatusEl) {
+            const hasReplaceOption = Array.from(replaceStatusEl.options).some(opt => opt.value === matchedReport.replaceStatus);
+            if (hasReplaceOption) {
+              replaceStatusEl.value = matchedReport.replaceStatus;
+              handleReplaceStatusChange();
+            }
+          }
+
+          if (matchedReport.merchantPhone && phoneEl) phoneEl.value = matchedReport.merchantPhone;
+          if (matchedReport.merchantName && nameEl && !nameEl.value.trim()) nameEl.value = matchedReport.merchantName;
+
+          if (hintEl) {
+            hintEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i><span>تم جلب بيانات الجهاز تلقائياً (${matchedReport.machineModel || ''} - ${latestSerial || 'بدون سيريال'})!</span>`;
+            hintEl.classList.remove('hidden');
+          }
+
+          if (lastAutoFilledCode !== normalizedCode) {
+            lastAutoFilledCode = normalizedCode;
+            showToast('تم تعبئة بيانات الجهاز تلقائياً من السجل ✨', 'info');
           }
         } else {
           lastAutoFilledCode = '';
@@ -837,53 +1077,72 @@
     }
 
     function buildReportMessage() {
+      const reportType = getSelectedReportType();
       const techName = document.getElementById('techName')?.value.trim() || 'غير محدد';
       const techHrId = document.getElementById('techHrId')?.value.trim() || 'غير محدد';
-      const merchantName = document.getElementById('merchantName')?.value.trim() || 'غير محدد';
-      const merchantPhone = document.getElementById('merchantPhone')?.value.trim() || '';
       const merchantCode = document.getElementById('merchantCode')?.value.trim() || 'غير محدد';
-      const machineModel = document.getElementById('machineModel')?.value || 'Pax A930';
       const serialNumber = document.getElementById('serialNumber')?.value.trim() || 'غير محدد';
+      const merchantPhone = document.getElementById('merchantPhone')?.value.trim() || 'غير محدد';
       const machineDepartment = document.getElementById('machineDepartment')?.value || 'تأمين رتيل';
       const sheetType = document.getElementById('sheetType')?.value || 'same day';
+
+      if (reportType === 'تقرير أوديت') {
+        const auditCloseReason = document.getElementById('auditCloseReason')?.value.trim() || 'غير محدد';
+        return [
+          '🟡 *فوري لصيانة الماكينات | تقرير أوديت*',
+          '══════════════════════',
+          `🛠️ *اسم الموظف:* ${techName}`,
+          `🆔 *الرقم الوظيفي (HR ID):* \`${techHrId}\``,
+          '──────────────────────',
+          `🏦 *رقم حساب التاجر:* \`${merchantCode}\``,
+          `🔢 *رقم سريال الجهاز:* \`${serialNumber}\``,
+          `📞 *رقم تليفون العميل:* \`${merchantPhone}\``,
+          `📋 *نوع الشيت:* ${sheetType}`,
+          `📂 *نوع قسم الجهاز:* ${machineDepartment}`,
+          `📌 *سبب عدم إغلاق طلب الصيانة:* ${auditCloseReason}`,
+          '══════════════════════'
+        ].join('\n');
+      }
+
+      const machineModel = document.getElementById('machineModel')?.value || 'Pax A930';
       const replaceStatus = document.getElementById('replaceStatus')?.value || 'لم يتم اختيار حالة الربليس';
       const replaceSerial = document.getElementById('replaceSerial')?.value.trim() || '';
       const otherMachineAccount = document.getElementById('otherMachineAccount')?.value.trim() || '';
       const visitStatus = document.getElementById('visitStatus')?.value || 'تم الإصلاح وتعمل بكفاءة ✅';
-      const notes = document.getElementById('visitNotes')?.value.trim() || '';
+      const notes = document.getElementById('visitNotes')?.value.trim() || 'لا يوجد';
       const faultsText = selectedFaults.length > 0 ? selectedFaults.join(' + ') : 'لم يتم التحديد';
       const photosCount = [capturedPhotos.machine, capturedPhotos.receipt, capturedPhotos.extra].filter(Boolean).length;
 
       const lines = [
-        `🛠️ *تقرير صيانة ماكينة فوري*`,
-        `🔖 *رقم الزيارة:* ${currentReportId}`,
-        `📅 *التاريخ والوقت:* ${new Date().toLocaleString('ar-EG')}`,
-        `───────────────`,
-        `👷 *اسم الفني:* ${techName}`,
-        `🆔 *الرقم الوظيفي (HR ID):* ${techHrId}`,
-        `🏪 *اسم التاجر:* ${merchantName}`
-      ];
-      if (merchantPhone) lines.push(`📞 *تليفون التاجر:* ${merchantPhone}`);
-      lines.push(
-        `🔢 *كود التاجر (MID):* ${merchantCode}`,
-        `📱 *موديل الماكينة:* ${machineModel}`,
-        `🏢 *نوع قسم الجهاز:* ${machineDepartment}`,
+        '🟡 *فوري لصيانة الماكينات | تقرير إغلاق طلب الصيانة*',
+        '══════════════════════',
+        `🛠️ *اسم موظف الصيانة:* ${techName}`,
+        `🆔 *الرقم الوظيفي (HR ID):* \`${techHrId}\``,
+        '──────────────────────',
+        `🏦 *رقم حساب التاجر:* \`${merchantCode}\``,
+        `🔢 *رقم سريال الجهاز:* \`${serialNumber}\``,
+        `📞 *رقم تليفون التاجر:* \`${merchantPhone}\``,
+        `📱 *نوع موديل الجهاز:* ${machineModel}`,
+        `📂 *نوع قسم الجهاز:* ${machineDepartment}`,
         `📋 *نوع الشيت:* ${sheetType}`,
-        `📟 *السيريال (Serial):* ${serialNumber}`,
-        `🔄 *حالة الربليس:* ${replaceStatus}`
-      );
+        `🔁 *حالة الربليس:* ${replaceStatus}`
+      ];
+
       if (replaceStatus === 'تم ربليس الجهاز' && replaceSerial) {
-        lines.push(`🆕 *سيريال ماكينة الربليس:* ${replaceSerial}`);
+        lines.push(`🔄 *سيريال ماكينة الربليس:* \`${replaceSerial}\``);
       }
       if (replaceStatus === 'يوجد جهاز فوري اخر لدي العميل' && otherMachineAccount) {
-        lines.push(`🔢 *رقم حساب الجهاز الآخر لدى العميل:* ${otherMachineAccount}`);
+        lines.push(`💳 *رقم حساب الجهاز الآخر لدى العميل:* \`${otherMachineAccount}\``);
       }
+
       lines.push(
-        `🔧 *نوع الزيارة / العطل:* ${faultsText}`,
-        `📌 *حالة الماكينة:* ${visitStatus}`
+        `✅ *حالة الماكينة بعد الصيانة:* ${visitStatus}`,
+        `⚠️ *نوع الزيارة أو العطل:* ${faultsText}`,
+        `📝 *الملاحظات:* ${notes}`,
+        `📸 *إرفاق الصور:* ${photosCount} صورة`,
+        '══════════════════════'
       );
-      if (notes) lines.push(`📝 *ملاحظات:* ${notes}`);
-      lines.push(`📸 *الصور المرفقة:* ${photosCount} صورة`);
+
       return lines.join('\n');
     }
 
@@ -907,10 +1166,12 @@
       const otherMachineAccount = document.getElementById('otherMachineAccount')?.value.trim() || '';
       const visitStatus = document.getElementById('visitStatus')?.value || '';
       const notes = document.getElementById('visitNotes')?.value.trim() || '';
+      const auditCloseReason = document.getElementById('auditCloseReason')?.value.trim() || '';
       const reportText = buildReportMessage();
 
       const reportRecord = {
         id: currentReportId,
+        reportType: getSelectedReportType(),
         timestamp: new Date().toLocaleString('ar-EG'),
         techName, techHrId, merchantName, merchantPhone, merchantCode,
         machineModel, machineDepartment, sheetType, serialNumber,
@@ -918,6 +1179,7 @@
         replaceSerial: replaceStatus === 'تم ربليس الجهاز' ? replaceSerial : '',
         otherMachineAccount: replaceStatus === 'يوجد جهاز فوري اخر لدي العميل' ? otherMachineAccount : '',
         faults: [...selectedFaults], visitStatus,
+        auditCloseReason,
         notes,
         photos: {
           machine: capturedPhotos.machine ? capturedPhotos.machine.dataUrl : null,
@@ -979,7 +1241,7 @@
       const query = (document.getElementById('searchHistoryInput')?.value || '').trim().toLowerCase();
       const reports = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || '[]');
       const filtered = reports.filter(r => !query || [
-        r.id, r.techName, r.techHrId, r.merchantName, r.merchantPhone, r.merchantCode,
+        r.id, r.reportType, r.techName, r.techHrId, r.merchantName, r.merchantPhone, r.merchantCode,
         r.machineModel, r.machineDepartment, r.sheetType, r.serialNumber,
         r.replaceStatus, r.replaceSerial, r.otherMachineAccount, r.otherMachineSerial,
         r.visitStatus, (r.faults || []).join(' ')
@@ -998,7 +1260,7 @@
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div>
-                <span class="font-extrabold text-fawryBlue text-sm">${r.id}</span>
+                <span class="font-extrabold text-fawryBlue text-sm">${r.reportType || 'تقرير إغلاق طلب الصيانة'}</span>
                 <span class="text-xs text-slate-400 mr-2">${r.timestamp || ''}</span>
               </div>
               <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-fawryBlue">${r.visitStatus || ''}</span>
@@ -1032,7 +1294,7 @@
         return;
       }
       const headers = [
-        'رقم الزيارة', 'التاريخ والوقت', 'اسم الفني', 'الرقم الوظيفي HR ID',
+        'نوع التقرير', 'التاريخ والوقت', 'اسم الفني', 'الرقم الوظيفي HR ID',
         'اسم التاجر', 'رقم تليفون التاجر', 'كود التاجر MID', 'موديل الماكينة',
         'نوع قسم الجهاز', 'نوع الشيت', 'السيريال', 'حالة الربليس',
         'سيريال ماكينة الربليس', 'رقم حساب الجهاز الآخر لدى العميل',
@@ -1040,7 +1302,7 @@
       ];
       const escapeCsv = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
       const rows = reports.map(r => [
-        r.id, r.timestamp, r.techName, r.techHrId, r.merchantName,
+        r.reportType || 'تقرير إغلاق طلب الصيانة', r.timestamp, r.techName, r.techHrId, r.merchantName,
         r.merchantPhone || '', r.merchantCode, r.machineModel,
         r.machineDepartment || '', r.sheetType || '', r.serialNumber,
         r.replaceStatus || '', r.replaceSerial || '', (r.otherMachineAccount || r.otherMachineSerial || ''),
@@ -1215,7 +1477,7 @@
     }
 
     function resetForm(notify = false) {
-      ['merchantName', 'merchantPhone', 'merchantCode', 'serialNumber', 'replaceSerial', 'otherMachineAccount', 'visitNotes'].forEach(id => {
+      ['merchantName', 'merchantPhone', 'merchantCode', 'serialNumber', 'replaceSerial', 'otherMachineAccount', 'auditCloseReason', 'visitNotes'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
