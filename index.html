@@ -26,50 +26,83 @@
 </head>
 <body class="text-gray-800">
 
-  <!-- شاشة تسجيل الدخول -->
+  <!-- شاشة تسجيل الدخول / إنشاء حساب جديد -->
   <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 fawry-gradient">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 md:p-8">
-      <div class="text-center mb-6">
+      <div class="text-center mb-5">
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl fawry-yellow text-3xl font-extrabold shadow-md mb-3">
           <i class="fa-solid fa-bolt"></i>
         </div>
         <h1 class="text-2xl font-extrabold text-blue-900">نظام صيانة ومتابعة فوري</h1>
-        <p class="text-sm text-gray-500 mt-1">الإدارة الهرمية والمزامنة السحابية الفورية</p>
+        <p class="text-sm text-gray-500 mt-1">إنشاء حساب جديد أو تسجيل الدخول بالرقم الوظيفي</p>
       </div>
 
+      <!-- تبديل بين تسجيل الدخول وإنشاء حساب جديد -->
+      <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-xl mb-5">
+        <button type="button" id="authModeLoginBtn" onclick="switchAuthMode('login')"
+          class="py-2 rounded-lg text-sm font-extrabold bg-blue-700 text-white shadow transition">
+          تسجيل الدخول
+        </button>
+        <button type="button" id="authModeRegisterBtn" onclick="switchAuthMode('register')"
+          class="py-2 rounded-lg text-sm font-extrabold text-gray-700 hover:bg-gray-200 transition">
+          إنشاء حساب جديد
+        </button>
+      </div>
+
+      <!-- نموذج تسجيل الدخول -->
       <form id="loginForm" class="space-y-4">
         <div>
-          <label class="block text-sm font-bold text-gray-700 mb-1">الكود الوظيفي أو الاسم</label>
-          <input type="text" id="loginCode" required placeholder="مثال: MGR01 أو SUP01 أو EMP01"
-            class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 focus:outline-none text-left" dir="ltr" />
+          <label class="block text-sm font-bold text-gray-700 mb-1">الرقم الوظيفي أو الاسم</label>
+          <input type="text" id="loginCode" required placeholder="أدخل الرقم الوظيفي أو الاسم..."
+            class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 focus:outline-none" />
         </div>
 
         <div>
-          <label class="block text-sm font-bold text-gray-700 mb-1">كلمة المرور (PIN)</label>
-          <input type="password" id="loginPin" required placeholder="••••"
+          <label class="block text-sm font-bold text-gray-700 mb-1">كلمة المرور (Password)</label>
+          <input type="password" id="loginPin" required placeholder="••••••••"
             class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 focus:outline-none text-left" dir="ltr" />
         </div>
 
         <button type="submit"
           class="w-full py-3 rounded-xl fawry-gradient text-white font-bold text-lg shadow-lg hover:opacity-95 transition">
-          تسجيل الدخول <i class="fa-solid fa-arrow-left mr-2"></i>
+          دخول للنظام <i class="fa-solid fa-arrow-left mr-2"></i>
         </button>
       </form>
 
-      <div class="mt-6 pt-4 border-t border-gray-100">
-        <p class="text-xs font-bold text-gray-500 mb-2 text-center">حسابات الفريق الجاهزة (اضغط للدخول السريع):</p>
-        <div class="grid grid-cols-3 gap-2 text-xs">
-          <button type="button" onclick="quickLogin('MGR01', '1234')" class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-bold hover:bg-amber-100">
-            محمد الحناوي<br><span class="font-normal">مدير منطقة</span>
-          </button>
-          <button type="button" onclick="quickLogin('SUP01', '1234')" class="p-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 font-bold hover:bg-blue-100">
-            رامي<br><span class="font-normal">مشرف</span>
-          </button>
-          <button type="button" onclick="quickLogin('EMP01', '1234')" class="p-2 rounded-lg bg-green-50 border border-green-200 text-green-900 font-bold hover:bg-green-100">
-            أحمد رمضان<br><span class="font-normal">موظف</span>
-          </button>
+      <!-- نموذج إنشاء حساب جديد بنفسه -->
+      <form id="registerForm" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">الاسم بالكامل *</label>
+          <input type="text" id="regName" required placeholder="اكتب اسمك الثلاثي..."
+            class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 text-sm" />
         </div>
-      </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">الرقم الوظيفي *</label>
+          <input type="text" id="regCode" required placeholder="مثال: 10245 أو EMP10"
+            class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 text-sm text-left" dir="ltr" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">كلمة المرور (Password) *</label>
+          <input type="password" id="regPin" required minlength="4" placeholder="اختر كلمة مرور (4 أحرف/أرقام على الأقل)"
+            class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 text-sm text-left" dir="ltr" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">الدور / الصلاحية *</label>
+          <select id="regRole" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600 text-sm">
+            <option value="rep">موظف / مندوب</option>
+            <option value="supervisor">مشرف</option>
+            <option value="manager">مدير منطقة</option>
+          </select>
+        </div>
+
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-base shadow-lg hover:bg-emerald-700 transition">
+          إنشاء الحساب والدخول <i class="fa-solid fa-user-check mr-1"></i>
+        </button>
+      </form>
     </div>
   </div>
 
@@ -86,6 +119,7 @@
             <div class="flex items-center gap-2 text-xs text-blue-100">
               <span id="headerUserName">---</span>
               <span id="headerUserRoleBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/20">---</span>
+              <span id="headerUserCode" class="font-mono text-[11px] text-blue-200"></span>
             </div>
           </div>
         </div>
@@ -121,28 +155,31 @@
           <div id="statClosure" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-          <div class="text-xs text-gray-500 font-bold">تقارير اليوم المختار</div>
-          <div id="statSelectedDay" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+          <div class="text-xs text-gray-500 font-bold">زيارات لم تتم</div>
+          <div id="statMissedVisits" class="text-2xl font-extrabold text-rose-600 mt-1">0</div>
         </div>
       </div>
 
       <!-- التبويبات -->
       <div class="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
         <button onclick="switchTab('newReport')" id="tabBtnNewReport" class="px-4 py-2 rounded-xl font-bold text-sm bg-blue-700 text-white shadow">
-          <i class="fa-solid fa-plus-circle ml-1"></i> تسجيل / استعلام حساب
+          <i class="fa-solid fa-plus-circle ml-1"></i> تسجيل تقرير (أوديت / إغلاق)
         </button>
         <button onclick="switchTab('reportsList')" id="tabBtnReportsList" class="px-4 py-2 rounded-xl font-bold text-sm bg-white text-gray-700 hover:bg-gray-100 border border-gray-200">
           <i class="fa-solid fa-table-list ml-1"></i> سجل الحسابات وفيد باك الإكسيل
+        </button>
+        <button onclick="switchTab('missedVisits')" id="tabBtnMissedVisits" class="hidden px-4 py-2 rounded-xl font-bold text-sm bg-white text-rose-700 hover:bg-rose-50 border border-rose-200">
+          <i class="fa-solid fa-ban ml-1"></i> الزيارات التي لم تتم (المشرف)
         </button>
         <button onclick="switchTab('teamManage')" id="tabBtnTeamManage" class="hidden px-4 py-2 rounded-xl font-bold text-sm bg-white text-gray-700 hover:bg-gray-100 border border-gray-200">
           <i class="fa-solid fa-users-gear ml-1"></i> إدارة الفريق والصلاحيات
         </button>
       </div>
 
-      <!-- تبويب 1: تسجيل تقرير / استعلام برقم الحساب -->
+      <!-- تبويب 1: تسجيل تقرير -->
       <section id="tabNewReport" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6">
         <h2 class="text-lg font-extrabold text-blue-900 mb-4 flex items-center gap-2">
-          <i class="fa-solid fa-file-circle-plus text-blue-600"></i> تسجيل تقرير (أوديت / إغلاق طلب الصيانة)
+          <i class="fa-solid fa-file-circle-plus text-blue-600"></i> تسجيل تقرير حسب النوع (أوديت / إغلاق طلب الصيانة)
         </h2>
 
         <div id="previousAccountAlert" class="hidden mb-4 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm">
@@ -155,95 +192,147 @@
           <div id="previousAccountDetails" class="mt-2 text-xs space-y-1"></div>
         </div>
 
-        <form id="reportForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">رقم الحساب / كود التاجر *</label>
-            <input type="text" id="merchantCode" required oninput="onMerchantCodeInput()" placeholder="أدخل رقم الحساب..."
-              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
+        <form id="reportForm" class="space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">رقم الحساب / كود التاجر *</label>
+              <input type="text" id="merchantCode" required oninput="onMerchantCodeInput()" placeholder="أدخل رقم الحساب..."
+                class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">نوع التقرير *</label>
+              <select id="reportType" required onchange="toggleTypeSpecificFields()" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600 font-bold text-blue-900">
+                <option value="أوديت">أوديت</option>
+                <option value="إغلاق طلب الصيانة">إغلاق طلب الصيانة</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">اليوم / التاريخ *</label>
+              <input type="date" id="reportDate" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">القطاع / المحافظة *</label>
+              <select id="sectorSelect" required onchange="updateCenters()" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
+                <option value="">-- اختر القطاع --</option>
+                <option value="قنا">قطاع قنا</option>
+                <option value="الأقصر">قطاع الأقصر</option>
+                <option value="سوهاج">قطاع سوهاج</option>
+                <option value="أسوان">قطاع أسوان</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">المركز / المنطقة *</label>
+              <select id="centerSelect" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
+                <option value="">-- اختر القطاع أولاً --</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">اسم التاجر / المحل *</label>
+              <input type="text" id="merchantName" required placeholder="اسم التاجر أو النشاط التجاري" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">رقم موبايل التاجر *</label>
+              <input type="tel" id="merchantPhone" required placeholder="01xxxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">موديل الماكينة *</label>
+              <select id="terminalModel" required onchange="updateFaults()" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
+                <option value="">-- اختر الموديل --</option>
+                <option value="PAX A930">PAX A930 (أندرويد)</option>
+                <option value="PAX S90">PAX S90 (عادي)</option>
+                <option value="Nexgo N5">Nexgo N5</option>
+                <option value="Verifone VX520">Verifone VX520</option>
+                <option value="Sunmi V2">Sunmi V2</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">السيريال نمبر (S/N) *</label>
+              <input type="text" id="serialNumber" required placeholder="رقم سيريال الماكينة" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 text-left" dir="ltr" />
+            </div>
+          </div>
+
+          <!-- اختيارات الأوديت -->
+          <div id="auditFieldsBox" class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-4">
+            <div class="text-sm font-extrabold text-indigo-950 flex items-center gap-2">
+              <i class="fa-solid fa-magnifying-glass-chart"></i> اختيارات تقرير الأوديت
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-indigo-950 mb-1">نتيجة الأوديت *</label>
+                <select id="auditResult" class="w-full px-3 py-2.5 rounded-xl border border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-600">
+                  <option value="مطابق وسليم">مطابق وسليم ✅</option>
+                  <option value="مطابق مع ملاحظات">مطابق مع ملاحظات ⚠️</option>
+                  <option value="غير مطابق / مخالفة">غير مطابق / مخالفة ❌</option>
+                  <option value="الماكينة غير متواجدة">الماكينة غير متواجدة 🔍</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-indigo-950 mb-1">مطابقة السيريال والملحقات *</label>
+                <select id="auditSerialCheck" class="w-full px-3 py-2.5 rounded-xl border border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-600">
+                  <option value="السيريال والملحقات مطابقة">السيريال والملحقات مطابقة</option>
+                  <option value="السيريال مطابق والشاحن/البطارية ناقص">السيريال مطابق والشاحن/البطارية ناقص</option>
+                  <option value="السيريال مختلف عن المسجل">السيريال مختلف عن المسجل</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-indigo-950 mb-1">ملاحظة الأوديت</label>
+                <input type="text" id="auditNote" placeholder="تفاصيل فحص الأوديت..." class="w-full px-3 py-2.5 rounded-xl border border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-600" />
+              </div>
+            </div>
+          </div>
+
+          <!-- اختيارات إغلاق طلب الصيانة -->
+          <div id="closureFieldsBox" class="hidden p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-4">
+            <div class="text-sm font-extrabold text-emerald-950 flex items-center gap-2">
+              <i class="fa-solid fa-circle-check"></i> اختيارات تقرير إغلاق طلب الصيانة
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-emerald-950 mb-1">نوع العطل / الإجراء *</label>
+                <select id="faultType" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-white focus:ring-2 focus:ring-emerald-600">
+                  <option value="">-- اختر موديل الماكينة أولاً --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-emerald-950 mb-1">حالة إغلاق الطلب *</label>
+                <select id="reportStatus" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-white focus:ring-2 focus:ring-emerald-600">
+                  <option value="تم الإصلاح وإغلاق الطلب">تم الإصلاح وإغلاق الطلب ✅</option>
+                  <option value="تم الاستبدال وإغلاق الطلب">تم الاستبدال وإغلاق الطلب 🔁</option>
+                  <option value="سحب للصيانة المركزية">سحب للصيانة المركزية 🔄</option>
+                  <option value="تعذر الإغلاق / متابعة">تعذر الإغلاق / متابعة ⏳</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-emerald-950 mb-1">إجراء الإغلاق الفني *</label>
+                <select id="closureAction" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-white focus:ring-2 focus:ring-emerald-600">
+                  <option value="صيانة داخلية وتجربة طباعة وشبكة">صيانة داخلية وتجربة طباعة وشبكة</option>
+                  <option value="تغيير بطارية / شاحن / بكرة">تغيير بطارية / شاحن / بكرة</option>
+                  <option value="إعادة تهيئة وتحديث تطبيق فوري">إعادة تهيئة وتحديث تطبيق فوري</option>
+                  <option value="تسليم ماكينة بديلة">تسليم ماكينة بديلة</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-emerald-950 mb-1">سيريال بديل / مسحوب (إن وجد)</label>
+                <input type="text" id="replacementSerial" placeholder="اختياري" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-white focus:ring-2 focus:ring-emerald-600 text-left" dir="ltr" />
+              </div>
+            </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">نوع التقرير *</label>
-            <select id="reportType" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
-              <option value="أوديت">أوديت</option>
-              <option value="إغلاق طلب الصيانة">إغلاق طلب الصيانة</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">اليوم / التاريخ *</label>
-            <input type="date" id="reportDate" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">القطاع / المحافظة *</label>
-            <select id="sectorSelect" required onchange="updateCenters()" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
-              <option value="">-- اختر القطاع --</option>
-              <option value="قنا">قطاع قنا</option>
-              <option value="الأقصر">قطاع الأقصر</option>
-              <option value="سوهاج">قطاع سوهاج</option>
-              <option value="أسوان">قطاع أسوان</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">المركز / المنطقة *</label>
-            <select id="centerSelect" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
-              <option value="">-- اختر القطاع أولاً --</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">اسم التاجر / المحل *</label>
-            <input type="text" id="merchantName" required placeholder="اسم التاجر أو النشاط التجاري" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">رقم موبايل التاجر *</label>
-            <input type="tel" id="merchantPhone" required placeholder="01xxxxxxxxx" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">موديل الماكينة *</label>
-            <select id="terminalModel" required onchange="updateFaults()" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
-              <option value="">-- اختر الموديل --</option>
-              <option value="PAX A930">PAX A930 (أندرويد)</option>
-              <option value="PAX S90">PAX S90 (عادي)</option>
-              <option value="Nexgo N5">Nexgo N5</option>
-              <option value="Verifone VX520">Verifone VX520</option>
-              <option value="Sunmi V2">Sunmi V2</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">السيريال نمبر (S/N) *</label>
-            <input type="text" id="serialNumber" required placeholder="رقم سيريال الماكينة" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 text-left" dir="ltr" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">نوع العطل / الإجراء *</label>
-            <select id="faultType" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
-              <option value="">-- اختر موديل الماكينة أولاً --</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">حالة التقرير *</label>
-            <select id="reportStatus" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600">
-              <option value="تم الإصلاح بالموقع">تم الإصلاح بالموقع ✅</option>
-              <option value="سحب للصيانة المركزية">سحب للصيانة المركزية 🔄</option>
-              <option value="تم استبدال الماكينة">تم استبدال الماكينة 🔁</option>
-              <option value="قيد المتابعة">قيد المتابعة ⏳</option>
-            </select>
-          </div>
-
-          <div class="md:col-span-2 lg:col-span-3">
-            <label class="block text-xs font-bold text-gray-700 mb-1">ملاحظات فنية / فيد باك</label>
-            <textarea id="notes" rows="2" placeholder="تفاصيل الفحص أو الإغلاق أو ملاحظات المشرف..."
+            <label class="block text-xs font-bold text-gray-700 mb-1">ملاحظات إضافية</label>
+            <textarea id="notes" rows="2" placeholder="أي تفاصيل إضافية..."
               class="w-full px-3 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600"></textarea>
           </div>
 
-          <div class="md:col-span-2 lg:col-span-3 flex flex-wrap gap-3 pt-2">
+          <div class="flex flex-wrap gap-3 pt-2">
             <button type="submit" class="px-6 py-3 rounded-xl fawry-gradient text-white font-bold shadow hover:opacity-95 transition">
               <i class="fa-solid fa-cloud-arrow-up ml-1"></i> حفظ التقرير ومزامنته
             </button>
@@ -261,14 +350,13 @@
             <h2 class="text-lg font-extrabold text-blue-900">
               <i class="fa-solid fa-file-excel text-emerald-700 ml-1"></i> فيد باك الإكسيل واستعلام الحسابات السابقة
             </h2>
-            <p class="text-xs text-gray-500 mt-0.5">أدخل رقم حساب سابق لعرض سجله في الجدول، وللمشرف والمدير: اختر المندوب (أو جميع المناديب) واليوم ونوع التقرير لتصدير فيد باك الإكسيل.</p>
+            <p class="text-xs text-gray-500 mt-0.5">أدخل رقم حساب سابق لعرض سجله في الجدول، وللمشرف والمدير: اختر المندوب (أو جميع المناديب) واليوم ونوع التقرير لتصدير تقرير إكسيل مخصص.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <input type="text" id="searchInput" oninput="refreshVisibleReports()" placeholder="رقم الحساب السابق..."
               class="px-3 py-2 rounded-xl border border-gray-300 text-sm w-40 focus:ring-2 focus:ring-blue-600" />
 
-            <!-- اختيار مندوب معين أو جميع المناديب (للمشرف والمدير) -->
             <select id="filterRepSelect" onchange="refreshVisibleReports()" class="hidden px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white focus:ring-2 focus:ring-blue-600">
               <option value="ALL">جميع المناديب</option>
             </select>
@@ -282,7 +370,6 @@
             <input type="date" id="filterReportDate" onchange="refreshVisibleReports()" title="اختر اليوم"
               class="px-3 py-2 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-blue-600" />
 
-            <!-- زر تصدير فيدباك الإكسيل للمندوب المحدد أو لجميع المناديب -->
             <button id="supervisorDirectExportBtn" onclick="exportSupervisorFeedbackExcel()" class="hidden px-4 py-2 rounded-xl bg-emerald-700 text-white font-bold text-sm shadow hover:bg-emerald-800 transition">
               <i class="fa-solid fa-file-excel ml-1"></i> تصدير فيدباك إكسيل (RTL)
             </button>
@@ -298,7 +385,7 @@
                 <th class="p-3">القطاع / المركز</th>
                 <th class="p-3">التاجر ورقم الحساب</th>
                 <th class="p-3">الماكينة والسيريال</th>
-                <th class="p-3">فيد باك المشرف / الحالة</th>
+                <th class="p-3">تفاصيل النوع / فيد باك المشرف</th>
                 <th class="p-3 text-center">إجراءات</th>
               </tr>
             </thead>
@@ -309,7 +396,95 @@
         </div>
       </section>
 
-      <!-- تبويب 3: إدارة الفريق والصلاحيات -->
+      <!-- تبويب 3: خانة المشرف للزيارات التي لم تتم -->
+      <section id="tabMissedVisits" class="hidden bg-white rounded-2xl shadow-sm border border-rose-100 p-5 md:p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-rose-900 flex items-center gap-2">
+              <i class="fa-solid fa-ban text-rose-600"></i> خانة المشرف — الزيارات التي لم تتم
+            </h2>
+            <p class="text-xs text-gray-500 mt-0.5">تسجيل وإرسال ومتابعة الزيارات التي لم تتم للمناديب حسب اليوم والسبب، مع إرسال واتساب أو تصدير إكسيل.</p>
+          </div>
+
+          <button type="button" onclick="exportMissedVisitsExcel()" class="px-4 py-2 rounded-xl bg-rose-700 text-white font-bold text-sm shadow hover:bg-rose-800 transition">
+            <i class="fa-solid fa-file-excel ml-1"></i> تصدير الزيارات التي لم تتم (Excel)
+          </button>
+        </div>
+
+        <form id="missedVisitForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 bg-rose-50/70 p-4 rounded-2xl border border-rose-200">
+          <div>
+            <label class="block text-xs font-bold text-rose-950 mb-1">اليوم *</label>
+            <input type="date" id="missedVisitDate" required class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-rose-950 mb-1">المندوب *</label>
+            <select id="missedVisitRep" required class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm">
+              <option value="">-- اختر المندوب --</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-rose-950 mb-1">رقم الحساب *</label>
+            <input type="text" id="missedMerchantCode" required placeholder="رقم حساب التاجر..." class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-rose-950 mb-1">اسم التاجر / المحل *</label>
+            <input type="text" id="missedMerchantName" required placeholder="اسم التاجر..." class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-rose-950 mb-1">سبب عدم إتمام الزيارة *</label>
+            <select id="missedReason" required class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm">
+              <option value="المحل مغلق">المحل مغلق 🔒</option>
+              <option value="التاجر غير متواجد">التاجر غير متواجد 👤</option>
+              <option value="رفض التاجر إجراء الفحص / الأوديت">رفض التاجر إجراء الفحص / الأوديت ⛔</option>
+              <option value="عنوان غير مكتمل / بعيد">عنوان غير مكتمل / بعيد 📍</option>
+              <option value="مشكلة شبكة / سيستم وقت الزيارة">مشكلة شبكة / سيستم وقت الزيارة 📡</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-rose-950 mb-1">القطاع / المركز</label>
+            <input type="text" id="missedLocation" placeholder="مثال: قنا - نجع حمادي" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm" />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label class="block text-xs font-bold text-rose-950 mb-1">ملاحظات / توجيه المشرف</label>
+            <input type="text" id="missedNotes" placeholder="إجراء إعادة الزيارة أو ملاحظات للمندوب..." class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-sm" />
+          </div>
+
+          <div class="md:col-span-2 lg:col-span-4 flex flex-wrap gap-3 pt-1">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-700 text-white font-bold text-sm shadow hover:bg-rose-800 transition">
+              <i class="fa-solid fa-plus ml-1"></i> تسجيل زيارة لم تتم
+            </button>
+            <button type="button" onclick="sendMissedVisitsSummaryWhatsApp()" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow hover:bg-emerald-700 transition">
+              <i class="fa-brands fa-whatsapp ml-1"></i> إرسال قائمة الزيارات التي لم تتم واتساب
+            </button>
+          </div>
+        </form>
+
+        <div class="overflow-x-auto rounded-xl border border-gray-200">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-rose-900 text-white text-xs">
+              <tr>
+                <th class="p-3">اليوم</th>
+                <th class="p-3">المندوب</th>
+                <th class="p-3">رقم الحساب / التاجر</th>
+                <th class="p-3">السبب</th>
+                <th class="p-3">ملاحظات المشرف</th>
+                <th class="p-3 text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="missedVisitsTableBody" class="divide-y divide-gray-100">
+              <tr><td colspan="6" class="p-6 text-center text-gray-400">لا توجد زيارات لم تتم مسجلة حتى الآن</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- تبويب 4: إدارة الفريق والصلاحيات -->
       <section id="tabTeamManage" class="hidden bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 space-y-5">
         <h2 class="text-lg font-extrabold text-blue-900">
           <i class="fa-solid fa-sitemap text-blue-600 ml-1"></i> إدارة الهيكل التنظيمي والصلاحيات
@@ -317,8 +492,8 @@
 
         <form id="addUserForm" class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-gray-50 p-4 rounded-xl border border-gray-200">
           <input type="text" id="newUserName" required placeholder="الاسم بالكامل" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" />
-          <input type="text" id="newUserCode" required placeholder="الكود (مثال: EMP02)" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" dir="ltr" />
-          <input type="text" id="newUserPin" required placeholder="كلمة المرور (PIN)" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" dir="ltr" />
+          <input type="text" id="newUserCode" required placeholder="الرقم الوظيفي" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" dir="ltr" />
+          <input type="password" id="newUserPin" required placeholder="كلمة المرور" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" dir="ltr" />
           <select id="newUserRole" class="px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white">
             <option value="rep">موظف / مندوب</option>
             <option value="supervisor">مشرف</option>
@@ -334,9 +509,9 @@
             <thead class="bg-gray-100 text-gray-700 text-xs">
               <tr>
                 <th class="p-3">الاسم</th>
-                <th class="p-3">الكود الوظيفي</th>
+                <th class="p-3">الرقم الوظيفي</th>
                 <th class="p-3">الصلاحية</th>
-                <th class="p-3">المشرف المباشر</th>
+                <th class="p-3">المرجع / المشرف</th>
                 <th class="p-3">حذف</th>
               </tr>
             </thead>
@@ -376,7 +551,7 @@
 
       if ("serviceWorker" in navigator) {
         const swCode = `
-          const CACHE_NAME = 'fawry-maintenance-v6';
+          const CACHE_NAME = 'fawry-maintenance-v8';
           self.addEventListener('install', (e) => self.skipWaiting());
           self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
           self.addEventListener('fetch', (e) => {
@@ -411,7 +586,6 @@
       document.getElementById("installPwaBtn").classList.add("hidden");
     }
 
-    // 1. إعدادات Firebase الخاصة بمشروعك fawry-maintenance-82ae4
     const firebaseConfig = {
       apiKey: "AIzaSyCkRClcGhplmYVXBB2F5rXUXJ9-0rL2UWw",
       authDomain: "fawry-maintenance-82ae4.firebaseapp.com",
@@ -428,13 +602,49 @@
 
     const todayIsoDefault = new Date().toISOString().split("T")[0];
     document.addEventListener("DOMContentLoaded", () => {
-      const repDateEl = document.getElementById("reportDate");
-      const filterDateEl = document.getElementById("filterReportDate");
-      if (repDateEl) repDateEl.value = todayIsoDefault;
-      if (filterDateEl) filterDateEl.value = todayIsoDefault;
+      ["reportDate", "filterReportDate", "missedVisitDate"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = todayIsoDefault;
+      });
+      toggleTypeSpecificFields();
     });
 
-    // 2. البيانات المترابطة
+    function switchAuthMode(mode) {
+      const loginForm = document.getElementById("loginForm");
+      const registerForm = document.getElementById("registerForm");
+      const loginBtn = document.getElementById("authModeLoginBtn");
+      const regBtn = document.getElementById("authModeRegisterBtn");
+
+      if (mode === "register") {
+        loginForm.classList.add("hidden");
+        registerForm.classList.remove("hidden");
+        regBtn.className = "py-2 rounded-lg text-sm font-extrabold bg-emerald-600 text-white shadow transition";
+        loginBtn.className = "py-2 rounded-lg text-sm font-extrabold text-gray-700 hover:bg-gray-200 transition";
+      } else {
+        registerForm.classList.add("hidden");
+        loginForm.classList.remove("hidden");
+        loginBtn.className = "py-2 rounded-lg text-sm font-extrabold bg-blue-700 text-white shadow transition";
+        regBtn.className = "py-2 rounded-lg text-sm font-extrabold text-gray-700 hover:bg-gray-200 transition";
+      }
+    }
+
+    function toggleTypeSpecificFields() {
+      const typeVal = document.getElementById("reportType")?.value || "أوديت";
+      const auditBox = document.getElementById("auditFieldsBox");
+      const closureBox = document.getElementById("closureFieldsBox");
+      const faultEl = document.getElementById("faultType");
+
+      if (typeVal === "أوديت") {
+        auditBox.classList.remove("hidden");
+        closureBox.classList.add("hidden");
+        if (faultEl) faultEl.required = false;
+      } else {
+        auditBox.classList.add("hidden");
+        closureBox.classList.remove("hidden");
+        if (faultEl) faultEl.required = true;
+      }
+    }
+
     const centersBySector = {
       "قنا": ["نجع حمادي", "قنا البندر", "دشنا", "أبو تشت", "فرشوط", "الوقف", "قفط", "قوص", "نقادة"],
       "الأقصر": ["الأقصر البندر", "إسنا", "أرمنت", "القرنة", "البياضية", "الطود", "الزينية"],
@@ -450,18 +660,27 @@
       "Sunmi V2": ["مشكلة شحن", "عطل طابعة", "تهنيج نظام / سوفت وير"]
     };
 
-    // 3. الهيكل التنظيمي الفعلي (محمد الحناوي - رامي - أحمد رمضان)
-    const defaultUsers = [
-      { code: "MGR01", pin: "1234", name: "محمد الحناوي", role: "manager", supervisorCode: "ALL" },
-      { code: "SUP01", pin: "1234", name: "رامي", role: "supervisor", supervisorCode: "MGR01" },
-      { code: "EMP01", pin: "1234", name: "أحمد رمضان", role: "rep", supervisorCode: "SUP01" }
-    ];
+    const LOCAL_USERS_KEY = "fawry_local_users_v8";
+    const LOCAL_REPORTS_KEY = "fawry_local_reports_v8";
+    const LOCAL_MISSED_KEY = "fawry_local_missed_visits_v8";
 
-    const LOCAL_REPORTS_KEY = "fawry_local_reports_v6";
     let currentUser = null;
-    let allUsers = [...defaultUsers];
+    let allUsers = loadLocalUsers();
     let masterReports = loadLocalReports();
+    let missedVisits = loadLocalMissedVisits();
     let visibleReports = [];
+
+    function loadLocalUsers() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalUsers(list) {
+      localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(list));
+    }
 
     function loadLocalReports() {
       try {
@@ -475,27 +694,184 @@
       localStorage.setItem(LOCAL_REPORTS_KEY, JSON.stringify(list));
     }
 
-    function populateRepFilterDropdown() {
-      const sel = document.getElementById("filterRepSelect");
-      if (!sel || !currentUser) return;
-      const prev = sel.value || "ALL";
-      const reps = allUsers.filter(u =>
-        u.role === "rep" && (currentUser.role === "manager" || u.supervisorCode === currentUser.code)
+    function loadLocalMissedVisits() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_MISSED_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalMissedVisits(list) {
+      localStorage.setItem(LOCAL_MISSED_KEY, JSON.stringify(list));
+    }
+
+    function mergeUsersList(cloudUsers) {
+      const map = new Map();
+      [...cloudUsers, ...loadLocalUsers()].forEach(u => {
+        if (u && u.code) {
+          map.set(u.code.toUpperCase(), { ...u, code: u.code.toUpperCase() });
+        }
+      });
+      allUsers = Array.from(map.values());
+      saveLocalUsers(allUsers);
+      populateRepDropdowns();
+      renderTeamTable();
+    }
+
+    db.collection("users").onSnapshot((snapshot) => {
+      const cloudUsers = snapshot.docs.map(doc => doc.data());
+      mergeUsersList(cloudUsers);
+    }, () => {
+      populateRepDropdowns();
+      renderTeamTable();
+    });
+
+    // إنشاء حساب جديد بنفسه (الاسم + الرقم الوظيفي + الباسورد + الدور)
+    document.getElementById("registerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("regName").value.trim();
+      const code = document.getElementById("regCode").value.trim().toUpperCase();
+      const pin = document.getElementById("regPin").value.trim();
+      const role = document.getElementById("regRole").value;
+
+      if (!name || !code || !pin) return;
+
+      const exists = allUsers.some(u => u.code.toUpperCase() === code);
+      if (exists) {
+        alert("هذا الرقم الوظيفي مسجل بالفعل! يمكنك تسجيل الدخول به مباشرة.");
+        switchAuthMode("login");
+        document.getElementById("loginCode").value = code;
+        return;
+      }
+
+      const newUser = {
+        name,
+        code,
+        pin,
+        role,
+        supervisorCode: role === "manager" ? "ALL" : "SUPERVISOR_POOL"
+      };
+
+      const updatedUsers = [...loadLocalUsers(), newUser];
+      saveLocalUsers(updatedUsers);
+      mergeUsersList([]);
+
+      try {
+        await db.collection("users").doc(code).set(newUser);
+      } catch {}
+
+      currentUser = newUser;
+      localStorage.setItem("fawry_session_user", JSON.stringify(newUser));
+      document.getElementById("registerForm").reset();
+      initAppForUser();
+    });
+
+    // تسجيل الدخول بالرقم الوظيفي أو الاسم + الباسورد
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inputVal = document.getElementById("loginCode").value.trim();
+      const pin = document.getElementById("loginPin").value.trim();
+
+      const found = allUsers.find(
+        u => (u.code.toUpperCase() === inputVal.toUpperCase() || u.name === inputVal) && u.pin === pin
       );
-      sel.innerHTML = `<option value="ALL">جميع المناديب</option>` + reps.map(r =>
-        `<option value="${r.code}">${r.name} (${r.code})</option>`
-      ).join("");
-      if (Array.from(sel.options).some(o => o.value === prev)) {
-        sel.value = prev;
+
+      if (!found) {
+        alert("البيانات غير صحيحة أو الحساب غير مسجل بعد. اختر (إنشاء حساب جديد) لتسجيل حسابك.");
+        return;
+      }
+
+      currentUser = found;
+      localStorage.setItem("fawry_session_user", JSON.stringify(found));
+      initAppForUser();
+    });
+
+    function logout() {
+      localStorage.removeItem("fawry_session_user");
+      currentUser = null;
+      visibleReports = [];
+      document.getElementById("appScreen").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+    }
+
+    function initAppForUser() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      document.getElementById("headerUserName").textContent = currentUser.name;
+      document.getElementById("headerUserCode").textContent = `(${currentUser.code})`;
+
+      const roleMap = {
+        manager: { label: "مدير منطقة", cls: "badge-manager" },
+        supervisor: { label: "مشرف", cls: "badge-supervisor" },
+        rep: { label: "موظف", cls: "badge-rep" }
+      };
+      const badge = document.getElementById("headerUserRoleBadge");
+      badge.textContent = roleMap[currentUser.role].label;
+      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${roleMap[currentUser.role].cls}`;
+
+      const isSupervisorOrManager = currentUser.role === "manager" || currentUser.role === "supervisor";
+      ["tabBtnTeamManage", "tabBtnMissedVisits", "supervisorDirectExportBtn", "filterRepSelect"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (isSupervisorOrManager) el.classList.remove("hidden");
+        else el.classList.add("hidden");
+      });
+
+      populateRepDropdowns();
+      refreshVisibleReports();
+      renderMissedVisitsTable();
+      listenToReports();
+      listenToMissedVisits();
+    }
+
+    function populateRepDropdowns() {
+      const filterSel = document.getElementById("filterRepSelect");
+      const missedSel = document.getElementById("missedVisitRep");
+      const reps = allUsers.filter(u => u.role === "rep");
+
+      if (filterSel) {
+        const prev = filterSel.value || "ALL";
+        filterSel.innerHTML = `<option value="ALL">جميع المناديب</option>` + reps.map(r =>
+          `<option value="${r.code}">${r.name} (${r.code})</option>`
+        ).join("");
+        if (Array.from(filterSel.options).some(o => o.value === prev)) filterSel.value = prev;
+      }
+
+      if (missedSel) {
+        const prevMissed = missedSel.value || "";
+        missedSel.innerHTML = `<option value="">-- اختر المندوب --</option>` + reps.map(r =>
+          `<option value="${r.code}">${r.name} (${r.code})</option>`
+        ).join("");
+        if (Array.from(missedSel.options).some(o => o.value === prevMissed)) missedSel.value = prevMissed;
+      }
+    }
+
+    function updateCenters() {
+      const sector = document.getElementById("sectorSelect").value;
+      const centerSelect = document.getElementById("centerSelect");
+      centerSelect.innerHTML = '<option value="">-- اختر المركز --</option>';
+      if (centersBySector[sector]) {
+        centersBySector[sector].forEach(c => {
+          centerSelect.innerHTML += `<option value="${c}">${c}</option>`;
+        });
+      }
+    }
+
+    function updateFaults() {
+      const model = document.getElementById("terminalModel").value;
+      const faultSelect = document.getElementById("faultType");
+      faultSelect.innerHTML = '<option value="">-- اختر نوع العطل --</option>';
+      if (faultsByModel[model]) {
+        faultsByModel[model].forEach(f => {
+          faultSelect.innerHTML += `<option value="${f}">${f}</option>`;
+        });
       }
     }
 
     function getUserScopedPool() {
       if (!currentUser) return [];
-      if (currentUser.role === "manager") return masterReports;
-      if (currentUser.role === "supervisor") {
-        return masterReports.filter(r => r.supervisorCode === currentUser.code || r.createdByCode === currentUser.code);
-      }
+      if (currentUser.role === "manager" || currentUser.role === "supervisor") return masterReports;
       return masterReports.filter(r => r.createdByCode === currentUser.code);
     }
 
@@ -504,19 +880,9 @@
       if (!q) return [];
 
       let matches = getUserScopedPool().filter(r => (r.merchantCode || "").trim().toLowerCase() === q);
-
-      if (repFilter && repFilter !== "ALL") {
-        matches = matches.filter(r => r.createdByCode === repFilter);
-      }
-
-      if (reportTypeFilter && reportTypeFilter !== "ALL") {
-        matches = matches.filter(r => (r.reportType || "إغلاق طلب الصيانة") === reportTypeFilter);
-      }
-
-      if (dateFilter) {
-        matches = matches.filter(r => (r.isoDate || "") === dateFilter);
-      }
-
+      if (repFilter && repFilter !== "ALL") matches = matches.filter(r => r.createdByCode === repFilter);
+      if (reportTypeFilter && reportTypeFilter !== "ALL") matches = matches.filter(r => (r.reportType || "إغلاق طلب الصيانة") === reportTypeFilter);
+      if (dateFilter) matches = matches.filter(r => (r.isoDate || "") === dateFilter);
       return matches;
     }
 
@@ -557,9 +923,11 @@
     function openMatchedAccountInHistory() {
       const code = (document.getElementById("merchantCode").value || "").trim();
       const chosenDate = document.getElementById("reportDate")?.value || "";
+      const chosenType = document.getElementById("reportType")?.value || "ALL";
       switchTab("reportsList");
       document.getElementById("searchInput").value = code;
       if (chosenDate) document.getElementById("filterReportDate").value = chosenDate;
+      if (chosenType) document.getElementById("filterReportType").value = chosenType;
       refreshVisibleReports();
     }
 
@@ -567,122 +935,32 @@
       const map = new Map();
       [...cloudList, ...loadLocalReports()].forEach((r) => {
         const key = r.id || r.localKey || `${r.timestamp}_${r.merchantCode}_${r.serialNumber}`;
-        if (!map.has(key)) {
-          map.set(key, { ...r, id: key });
-        }
+        if (!map.has(key)) map.set(key, { ...r, id: key });
       });
       masterReports = Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
       saveLocalReports(masterReports);
       refreshVisibleReports();
     }
 
-    db.collection("users").onSnapshot((snapshot) => {
-      if (snapshot.empty) {
-        defaultUsers.forEach(u => db.collection("users").doc(u.code).set(u).catch(() => {}));
-      } else {
-        allUsers = snapshot.docs.map(doc => doc.data());
-        populateRepFilterDropdown();
-        renderTeamTable();
-      }
-    }, () => {
-      populateRepFilterDropdown();
-      renderTeamTable();
-    });
-
-    function quickLogin(code, pin) {
-      document.getElementById("loginCode").value = code;
-      document.getElementById("loginPin").value = pin;
-      document.getElementById("loginForm").dispatchEvent(new Event("submit"));
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const inputVal = document.getElementById("loginCode").value.trim();
-      const pin = document.getElementById("loginPin").value.trim();
-
-      const found = allUsers.find(
-        u => (u.code.toUpperCase() === inputVal.toUpperCase() || u.name === inputVal) && u.pin === pin
-      );
-
-      if (!found) {
-        alert("الكود أو الاسم أو كلمة المرور غير صحيحة! استخدم MGR01 أو SUP01 أو EMP01 والرمز 1234.");
-        return;
-      }
-
-      currentUser = found;
-      localStorage.setItem("fawry_session_user", JSON.stringify(found));
-      initAppForUser();
-    });
-
-    function logout() {
-      localStorage.removeItem("fawry_session_user");
-      currentUser = null;
-      visibleReports = [];
-      document.getElementById("appScreen").classList.add("hidden");
-      document.getElementById("loginScreen").classList.remove("hidden");
-    }
-
-    function initAppForUser() {
-      document.getElementById("loginScreen").classList.add("hidden");
-      document.getElementById("appScreen").classList.remove("hidden");
-      document.getElementById("headerUserName").textContent = currentUser.name;
-
-      const roleMap = {
-        manager: { label: "مدير منطقة", cls: "badge-manager" },
-        supervisor: { label: "مشرف", cls: "badge-supervisor" },
-        rep: { label: "موظف", cls: "badge-rep" }
-      };
-      const badge = document.getElementById("headerUserRoleBadge");
-      badge.textContent = roleMap[currentUser.role].label;
-      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${roleMap[currentUser.role].cls}`;
-
-      const isSupervisorOrManager = currentUser.role === "manager" || currentUser.role === "supervisor";
-      if (isSupervisorOrManager) {
-        document.getElementById("tabBtnTeamManage").classList.remove("hidden");
-        document.getElementById("supervisorDirectExportBtn").classList.remove("hidden");
-        document.getElementById("filterRepSelect").classList.remove("hidden");
-        populateRepFilterDropdown();
-      } else {
-        document.getElementById("tabBtnTeamManage").classList.add("hidden");
-        document.getElementById("supervisorDirectExportBtn").classList.add("hidden");
-        document.getElementById("filterRepSelect").classList.add("hidden");
-      }
-
-      refreshVisibleReports();
-      listenToReports();
-    }
-
-    function updateCenters() {
-      const sector = document.getElementById("sectorSelect").value;
-      const centerSelect = document.getElementById("centerSelect");
-      centerSelect.innerHTML = '<option value="">-- اختر المركز --</option>';
-      if (centersBySector[sector]) {
-        centersBySector[sector].forEach(c => {
-          centerSelect.innerHTML += `<option value="${c}">${c}</option>`;
-        });
-      }
-    }
-
-    function updateFaults() {
-      const model = document.getElementById("terminalModel").value;
-      const faultSelect = document.getElementById("faultType");
-      faultSelect.innerHTML = '<option value="">-- اختر نوع العطل --</option>';
-      if (faultsByModel[model]) {
-        faultsByModel[model].forEach(f => {
-          faultSelect.innerHTML += `<option value="${f}">${f}</option>`;
-        });
-      }
-    }
-
     function buildReportPayload() {
       const now = new Date();
       const ts = Date.now();
+      const reportType = document.getElementById("reportType").value;
       const selectedIsoDate = document.getElementById("reportDate").value || now.toISOString().split("T")[0];
       const formattedArDate = new Date(selectedIsoDate + "T00:00:00").toLocaleDateString("ar-EG");
 
+      const auditResult = document.getElementById("auditResult")?.value || "";
+      const auditSerialCheck = document.getElementById("auditSerialCheck")?.value || "";
+      const auditNote = document.getElementById("auditNote")?.value.trim() || "";
+
+      const faultType = document.getElementById("faultType")?.value || "";
+      const closureStatus = document.getElementById("reportStatus")?.value || "";
+      const closureAction = document.getElementById("closureAction")?.value || "";
+      const replacementSerial = document.getElementById("replacementSerial")?.value.trim().toUpperCase() || "";
+
       return {
         localKey: `rep_${ts}_${Math.random().toString(36).slice(2, 7)}`,
-        reportType: document.getElementById("reportType").value,
+        reportType,
         dateStr: formattedArDate,
         isoDate: selectedIsoDate,
         timeStr: now.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
@@ -694,13 +972,17 @@
         merchantPhone: document.getElementById("merchantPhone").value.trim(),
         terminalModel: document.getElementById("terminalModel").value,
         serialNumber: document.getElementById("serialNumber").value.trim().toUpperCase(),
-        faultType: document.getElementById("faultType").value,
-        status: document.getElementById("reportStatus").value,
+        auditResult,
+        auditSerialCheck,
+        auditNote,
+        faultType,
+        closureAction,
+        replacementSerial,
+        status: reportType === "أوديت" ? auditResult : closureStatus,
         notes: document.getElementById("notes").value.trim(),
         supervisorFeedback: "",
         createdByCode: currentUser.code,
-        createdByName: currentUser.name,
-        supervisorCode: currentUser.role === "rep" ? currentUser.supervisorCode : currentUser.code
+        createdByName: currentUser.name
       };
     }
 
@@ -721,8 +1003,12 @@
       e.preventDefault();
       const payload = buildReportPayload();
       await persistReport(payload);
+      const keepType = payload.reportType;
+      const keepDate = payload.isoDate;
       document.getElementById("reportForm").reset();
-      document.getElementById("reportDate").value = payload.isoDate;
+      document.getElementById("reportType").value = keepType;
+      document.getElementById("reportDate").value = keepDate;
+      toggleTypeSpecificFields();
       document.getElementById("previousAccountAlert").classList.add("hidden");
       alert(`✅ تم حفظ تقرير (${payload.reportType}) ليوم ${payload.isoDate} بنجاح!`);
     });
@@ -735,22 +1021,29 @@
       }
       const payload = buildReportPayload();
       await persistReport(payload);
+      const keepType = payload.reportType;
+      const keepDate = payload.isoDate;
       form.reset();
-      document.getElementById("reportDate").value = payload.isoDate;
+      document.getElementById("reportType").value = keepType;
+      document.getElementById("reportDate").value = keepDate;
+      toggleTypeSpecificFields();
       document.getElementById("previousAccountAlert").classList.add("hidden");
       openWhatsAppReport(payload);
     }
 
     function openWhatsAppReport(r) {
+      const isAudit = (r.reportType || "") === "أوديت";
+      const typeDetails = isAudit
+        ? `🔍 نتيجة الأوديت: ${r.auditResult || r.status}\n📋 مطابقة السيريال/الملحقات: ${r.auditSerialCheck || "-"}\n🗒️ ملاحظة الأوديت: ${r.auditNote || "-"}`
+        : `🛠️ العطل: ${r.faultType || "-"}\n🔧 إجراء الإغلاق: ${r.closureAction || "-"}\n📌 حالة الإغلاق: ${r.status}\n🔢 سيريال بديل/مسحوب: ${r.replacementSerial || "-"}`;
+
       const msg = `*تقرير ${r.reportType || "صيانة"} - فوري* ⚡
 📅 اليوم: ${r.isoDate || r.dateStr} (${r.timeStr})
 📍 القطاع/المركز: ${r.sector} - ${r.center}
 🏪 التاجر: ${r.merchantName} (حساب: ${r.merchantCode})
 📱 موبايل التاجر: ${r.merchantPhone}
-📟 الماكينة: ${r.terminalModel}
-🔢 السيريال: ${r.serialNumber}
-🛠️ العطل: ${r.faultType}
-📌 الحالة: ${r.status}
+📟 الماكينة: ${r.terminalModel} (${r.serialNumber})
+${typeDetails}
 💬 فيد باك المشرف: ${r.supervisorFeedback || r.notes || "لا يوجد"}
 👷 المندوب: ${r.createdByName}`;
 
@@ -769,11 +1062,10 @@
     }
 
     function updateStats() {
-      const chosenDay = document.getElementById("filterReportDate")?.value || todayIsoDefault;
       document.getElementById("statTotal").textContent = visibleReports.length;
       document.getElementById("statAudit").textContent = visibleReports.filter(r => (r.reportType || "") === "أوديت").length;
       document.getElementById("statClosure").textContent = visibleReports.filter(r => (r.reportType || "إغلاق طلب الصيانة").includes("إغلاق")).length;
-      document.getElementById("statSelectedDay").textContent = visibleReports.filter(r => r.isoDate === chosenDay).length;
+      document.getElementById("statMissedVisits").textContent = missedVisits.length;
     }
 
     function renderReportsTable() {
@@ -792,53 +1084,60 @@
 
       const canAddFeedback = currentUser && (currentUser.role === "supervisor" || currentUser.role === "manager");
 
-      tbody.innerHTML = visibleReports.map(r => `
-        <tr class="hover:bg-blue-50/40 transition">
-          <td class="p-3 whitespace-nowrap">
-            <div class="font-bold text-gray-800">${r.isoDate || r.dateStr || "-"}</div>
-            <div class="text-xs text-gray-400">${r.timeStr || ""}</div>
-          </td>
-          <td class="p-3 whitespace-nowrap">
-            <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${(r.reportType || "إغلاق طلب الصيانة") === "أوديت" ? "bg-indigo-100 text-indigo-900" : "bg-emerald-100 text-emerald-900"}">
-              ${r.reportType || "إغلاق طلب الصيانة"}
-            </span>
-          </td>
-          <td class="p-3">
-            <div class="font-bold text-blue-900">${r.sector || "-"}</div>
-            <div class="text-xs text-gray-500">${r.center || ""}</div>
-          </td>
-          <td class="p-3">
-            <div class="font-bold">${r.merchantName || "-"}</div>
-            <div class="text-xs text-gray-500">حساب: ${r.merchantCode || "-"} | ${r.merchantPhone || ""}</div>
-          </td>
-          <td class="p-3">
-            <div class="font-bold text-gray-700">${r.terminalModel || "-"}</div>
-            <div class="text-xs font-mono text-gray-500">${r.serialNumber || "-"}</div>
-          </td>
-          <td class="p-3">
-            <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800">${r.status || "-"}</span>
-            <div class="text-xs text-gray-700 mt-1"><b>فيد باك:</b> ${r.supervisorFeedback || r.notes || "-"}</div>
-          </td>
-          <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
-            <button onclick='openWhatsAppReport(${JSON.stringify(r).replace(/'/g, "&apos;")})' title="إرسال واتساب"
-              class="p-2 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
-              <i class="fa-brands fa-whatsapp"></i>
-            </button>
-            ${canAddFeedback ? `
-              <button onclick="addSupervisorFeedback('${r.id}')" title="إضافة فيد باك المشرف"
-                class="p-2 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200">
-                <i class="fa-solid fa-comment-dots"></i>
+      tbody.innerHTML = visibleReports.map(r => {
+        const isAudit = (r.reportType || "") === "أوديت";
+        const typeSummary = isAudit
+          ? `<div class="text-xs text-indigo-950 font-bold">${r.auditResult || r.status || "-"}</div><div class="text-[11px] text-gray-600">${r.auditSerialCheck || ""} ${r.auditNote ? "| " + r.auditNote : ""}</div>`
+          : `<div class="text-xs text-emerald-950 font-bold">${r.status || "-"} (${r.faultType || "-"})</div><div class="text-[11px] text-gray-600">${r.closureAction || ""} ${r.replacementSerial ? "| بديل: " + r.replacementSerial : ""}</div>`;
+
+        return `
+          <tr class="hover:bg-blue-50/40 transition">
+            <td class="p-3 whitespace-nowrap">
+              <div class="font-bold text-gray-800">${r.isoDate || r.dateStr || "-"}</div>
+              <div class="text-xs text-gray-400">${r.timeStr || ""}</div>
+            </td>
+            <td class="p-3 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${isAudit ? "bg-indigo-100 text-indigo-900" : "bg-emerald-100 text-emerald-900"}">
+                ${r.reportType || "إغلاق طلب الصيانة"}
+              </span>
+            </td>
+            <td class="p-3">
+              <div class="font-bold text-blue-900">${r.sector || "-"}</div>
+              <div class="text-xs text-gray-500">${r.center || ""}</div>
+            </td>
+            <td class="p-3">
+              <div class="font-bold">${r.merchantName || "-"}</div>
+              <div class="text-xs text-gray-500">حساب: ${r.merchantCode || "-"} | ${r.merchantPhone || ""}</div>
+            </td>
+            <td class="p-3">
+              <div class="font-bold text-gray-700">${r.terminalModel || "-"}</div>
+              <div class="text-xs font-mono text-gray-500">${r.serialNumber || "-"}</div>
+            </td>
+            <td class="p-3">
+              ${typeSummary}
+              <div class="text-xs text-gray-700 mt-1"><b>فيد باك المشرف:</b> ${r.supervisorFeedback || r.notes || "-"}</div>
+            </td>
+            <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
+              <button onclick='openWhatsAppReport(${JSON.stringify(r).replace(/'/g, "&apos;")})' title="إرسال واتساب"
+                class="p-2 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
+                <i class="fa-brands fa-whatsapp"></i>
               </button>
-            ` : ""}
-            ${currentUser && currentUser.role === "manager" ? `
-              <button onclick="deleteReport('${r.id}')" title="حذف التقرير"
-                class="p-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
-                <i class="fa-solid fa-trash"></i>
-              </button>
-            ` : ""}
-          </td>
-        </tr>
-      `).join("");
+              ${canAddFeedback ? `
+                <button onclick="addSupervisorFeedback('${r.id}')" title="إضافة فيد باك المشرف"
+                  class="p-2 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200">
+                  <i class="fa-solid fa-comment-dots"></i>
+                </button>
+              ` : ""}
+              ${currentUser && currentUser.role === "manager" ? `
+                <button onclick="deleteReport('${r.id}')" title="حذف التقرير"
+                  class="p-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              ` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     async function addSupervisorFeedback(id) {
@@ -871,19 +1170,168 @@
       } catch {}
     }
 
+    // خانة المشرف: تسجيل وإرسال وتصدير الزيارات التي لم تتم
+    function mergeMissedVisits(cloudList) {
+      const map = new Map();
+      [...cloudList, ...loadLocalMissedVisits()].forEach(v => {
+        const key = v.id || v.localKey;
+        if (key && !map.has(key)) map.set(key, { ...v, id: key });
+      });
+      missedVisits = Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      saveLocalMissedVisits(missedVisits);
+      updateStats();
+      renderMissedVisitsTable();
+    }
+
+    function listenToMissedVisits() {
+      db.collection("missed_visits")
+        .orderBy("timestamp", "desc")
+        .onSnapshot((snapshot) => {
+          const cloudList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          mergeMissedVisits(cloudList);
+        }, () => {
+          mergeMissedVisits([]);
+        });
+    }
+
+    document.getElementById("missedVisitForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const repCode = document.getElementById("missedVisitRep").value;
+      const repObj = allUsers.find(u => u.code === repCode);
+      const ts = Date.now();
+      const payload = {
+        localKey: `missed_${ts}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: ts,
+        isoDate: document.getElementById("missedVisitDate").value,
+        repCode,
+        repName: repObj ? repObj.name : repCode,
+        merchantCode: document.getElementById("missedMerchantCode").value.trim(),
+        merchantName: document.getElementById("missedMerchantName").value.trim(),
+        reason: document.getElementById("missedReason").value,
+        location: document.getElementById("missedLocation").value.trim(),
+        notes: document.getElementById("missedNotes").value.trim(),
+        supervisorName: currentUser.name
+      };
+
+      const nextLocal = [{ ...payload, id: payload.localKey }, ...loadLocalMissedVisits()];
+      saveLocalMissedVisits(nextLocal);
+      mergeMissedVisits([]);
+
+      try {
+        await db.collection("missed_visits").doc(payload.localKey).set(payload);
+      } catch {}
+
+      const keepDate = payload.isoDate;
+      document.getElementById("missedVisitForm").reset();
+      document.getElementById("missedVisitDate").value = keepDate;
+      alert("✅ تم تسجيل الزيارة التي لم تتم!");
+    });
+
+    function renderMissedVisitsTable() {
+      const tbody = document.getElementById("missedVisitsTableBody");
+      if (!tbody) return;
+      if (missedVisits.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-400">لا توجد زيارات لم تتم مسجلة حتى الآن</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = missedVisits.map(v => `
+        <tr class="hover:bg-rose-50/40 transition">
+          <td class="p-3 whitespace-nowrap font-bold">${v.isoDate || "-"}</td>
+          <td class="p-3 font-bold text-blue-900">${v.repName || v.repCode || "-"}</td>
+          <td class="p-3">
+            <div class="font-bold">${v.merchantName || "-"}</div>
+            <div class="text-xs text-gray-500">حساب: ${v.merchantCode || "-"} ${v.location ? "| " + v.location : ""}</div>
+          </td>
+          <td class="p-3"><span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-900">${v.reason || "-"}</span></td>
+          <td class="p-3 text-xs text-gray-700">${v.notes || "-"}</td>
+          <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
+            <button onclick='sendSingleMissedVisitWhatsApp(${JSON.stringify(v).replace(/'/g, "&apos;")})' title="إرسال واتساب"
+              class="p-2 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
+              <i class="fa-brands fa-whatsapp"></i>
+            </button>
+            <button onclick="deleteMissedVisit('${v.id}')" title="حذف"
+              class="p-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function sendSingleMissedVisitWhatsApp(v) {
+      const msg = `*زيارة لم تتم - متابعة المشرف* 🚫
+📅 اليوم: ${v.isoDate}
+👷 المندوب: ${v.repName} (${v.repCode})
+🏪 التاجر: ${v.merchantName} (حساب: ${v.merchantCode})
+📍 الموقع: ${v.location || "-"}
+⚠️ السبب: ${v.reason}
+📝 ملاحظات: ${v.notes || "-"}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    function sendMissedVisitsSummaryWhatsApp() {
+      const selectedDay = document.getElementById("missedVisitDate")?.value || "";
+      const list = selectedDay ? missedVisits.filter(v => v.isoDate === selectedDay) : missedVisits;
+      if (list.length === 0) {
+        alert("لا توجد زيارات لم تتم لليوم المحدد.");
+        return;
+      }
+      const lines = list.map((v, i) =>
+        `${i + 1}) حساب ${v.merchantCode} - ${v.merchantName} | المندوب: ${v.repName} | السبب: ${v.reason}${v.notes ? " (" + v.notes + ")" : ""}`
+      ).join("\n");
+      const msg = `*بيان الزيارات التي لم تتم (${selectedDay || "الكل"})* 🚫\n${lines}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    async function deleteMissedVisit(id) {
+      const nextLocal = loadLocalMissedVisits().filter(v => v.id !== id && v.localKey !== id);
+      saveLocalMissedVisits(nextLocal);
+      missedVisits = missedVisits.filter(v => v.id !== id && v.localKey !== id);
+      updateStats();
+      renderMissedVisitsTable();
+      try {
+        await db.collection("missed_visits").doc(id).delete();
+      } catch {}
+    }
+
+    function exportMissedVisitsExcel() {
+      if (missedVisits.length === 0) {
+        alert("لا توجد زيارات لم تتم لتصديرها.");
+        return;
+      }
+      const rows = missedVisits.map((v, i) => ({
+        "م": i + 1,
+        "اليوم": v.isoDate,
+        "المندوب": v.repName,
+        "كود المندوب": v.repCode,
+        "رقم الحساب": v.merchantCode,
+        "اسم التاجر": v.merchantName,
+        "الموقع": v.location || "",
+        "سبب عدم إتمام الزيارة": v.reason,
+        "ملاحظات المشرف": v.notes || ""
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = Array.from({ length: 9 }, () => ({ wch: 22 }));
+      const wb = XLSX.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.utils.book_append_sheet(wb, ws, "الزيارات التي لم تتم");
+      XLSX.writeFile(wb, `الزيارات_التي_لم_تتم.xlsx`);
+    }
+
     document.getElementById("addUserForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const code = document.getElementById("newUserCode").value.trim().toUpperCase();
       const newUser = {
         name: document.getElementById("newUserName").value.trim(),
-        code: code,
+        code,
         pin: document.getElementById("newUserPin").value.trim(),
         role: document.getElementById("newUserRole").value,
         supervisorCode: currentUser.code
       };
-      allUsers.push(newUser);
-      populateRepFilterDropdown();
-      renderTeamTable();
+      const nextUsers = [...loadLocalUsers(), newUser];
+      saveLocalUsers(nextUsers);
+      mergeUsersList([]);
       try {
         await db.collection("users").doc(code).set(newUser);
       } catch {}
@@ -901,7 +1349,7 @@
           <td class="p-3">${u.role === "manager" ? "مدير منطقة" : u.role === "supervisor" ? "مشرف" : "موظف"}</td>
           <td class="p-3 font-mono text-xs">${u.supervisorCode || "-"}</td>
           <td class="p-3">
-            ${u.code !== "MGR01" && currentUser?.role === "manager" ? `
+            ${currentUser?.role === "manager" ? `
               <button onclick="deleteUser('${u.code}')" class="text-red-600 hover:underline text-xs font-bold">حذف</button>
             ` : "-"}
           </td>
@@ -910,113 +1358,9 @@
     }
 
     async function deleteUser(code) {
-      allUsers = allUsers.filter(u => u.code !== code);
-      populateRepFilterDropdown();
-      renderTeamTable();
+      const nextUsers = loadLocalUsers().filter(u => u.code !== code);
+      saveLocalUsers(nextUsers);
+      mergeUsersList([]);
       try {
         await db.collection("users").doc(code).delete();
-      } catch {}
-    }
-
-    // تصدير فيدباك إكسيل RTL حسب المندوب (أو جميع المناديب) + اليوم + نوع التقرير (أوديت أو إغلاق طلب الصيانة)
-    function exportSupervisorFeedbackExcel() {
-      if (!currentUser || (currentUser.role !== "supervisor" && currentUser.role !== "manager")) {
-        alert("هذه الصلاحية متاحة للمشرف ومدير المنطقة فقط.");
-        return;
-      }
-
-      const selectedRep = document.getElementById("filterRepSelect")?.value || "ALL";
-      const selectedType = document.getElementById("filterReportType")?.value || "ALL";
-      const selectedDay = document.getElementById("filterReportDate")?.value || "";
-      const accountFilter = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
-
-      let exportList = getUserScopedPool();
-
-      if (selectedRep !== "ALL") {
-        exportList = exportList.filter(r => r.createdByCode === selectedRep);
-      }
-      if (accountFilter) {
-        exportList = exportList.filter(r => (r.merchantCode || "").trim().toLowerCase() === accountFilter);
-      }
-      if (selectedType !== "ALL") {
-        exportList = exportList.filter(r => (r.reportType || "إغلاق طلب الصيانة") === selectedType);
-      }
-      if (selectedDay) {
-        exportList = exportList.filter(r => (r.isoDate || "") === selectedDay);
-      }
-
-      if (exportList.length === 0) {
-        alert("لا توجد تقارير مطابقة للمندوب أو اليوم أو نوع التقرير المختار.");
-        return;
-      }
-
-      const rows = exportList.map((r, idx) => ({
-        "م": idx + 1,
-        "اليوم": r.isoDate || r.dateStr,
-        "نوع التقرير": r.reportType || "إغلاق طلب الصيانة",
-        "اسم المندوب": r.createdByName,
-        "كود المندوب": r.createdByCode,
-        "القطاع": r.sector,
-        "المركز": r.center,
-        "رقم الحساب": r.merchantCode,
-        "اسم التاجر": r.merchantName,
-        "موبايل التاجر": r.merchantPhone,
-        "موديل الماكينة": r.terminalModel,
-        "السيريال نمبر": r.serialNumber,
-        "نوع العطل": r.faultType,
-        "حالة التنفيذ": r.status,
-        "فيد باك المشرف": r.supervisorFeedback || "",
-        "ملاحظات المندوب": r.notes || ""
-      }));
-
-      const ws = XLSX.utils.json_to_sheet(rows);
-      ws["!cols"] = [
-        { wch: 5 }, { wch: 14 }, { wch: 20 }, { wch: 20 }, { wch: 12 },
-        { wch: 12 }, { wch: 15 }, { wch: 14 }, { wch: 24 }, { wch: 15 },
-        { wch: 16 }, { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 28 }, { wch: 26 }
-      ];
-
-      const wb = XLSX.utils.book_new();
-      wb.Workbook = { Views: [{ RTL: true }] };
-      XLSX.utils.book_append_sheet(wb, ws, "فيد باك الصيانة");
-
-      const repPart = selectedRep === "ALL" ? "جميع_المناديب" : selectedRep;
-      const typePart = selectedType === "ALL" ? "الكل" : selectedType.replace(/\s+/g, "_");
-      const dayPart = selectedDay || "كل_الأيام";
-      XLSX.writeFile(wb, `فيد_باك_${repPart}_${typePart}_${dayPart}.xlsx`);
-    }
-
-    function switchTab(tab) {
-      ["tabNewReport", "tabReportsList", "tabTeamManage"].forEach(id => {
-        document.getElementById(id).classList.add("hidden");
-      });
-      ["tabBtnNewReport", "tabBtnReportsList", "tabBtnTeamManage"].forEach(id => {
-        const btn = document.getElementById(id);
-        btn.classList.remove("bg-blue-700", "text-white", "shadow");
-        btn.classList.add("bg-white", "text-gray-700", "border", "border-gray-200");
-      });
-
-      const targetSection = tab === "newReport" ? "tabNewReport" : tab === "reportsList" ? "tabReportsList" : "tabTeamManage";
-      const targetBtn = tab === "newReport" ? "tabBtnNewReport" : tab === "reportsList" ? "tabBtnReportsList" : "tabBtnTeamManage";
-
-      document.getElementById(targetSection).classList.remove("hidden");
-      const activeBtn = document.getElementById(targetBtn);
-      activeBtn.classList.remove("bg-white", "text-gray-700", "border", "border-gray-200");
-      activeBtn.classList.add("bg-blue-700", "text-white", "shadow");
-    }
-
-    window.addEventListener("online", () => {
-      document.getElementById("syncStatus").innerHTML = '<i class="fa-solid fa-cloud-check"></i> <span class="hidden sm:inline">متصل بالسحابة</span>';
-    });
-    window.addEventListener("offline", () => {
-      document.getElementById("syncStatus").innerHTML = '<i class="fa-solid fa-wifi-slash"></i> <span class="hidden sm:inline">وضع أوفلاين (حفظ محلي)</span>';
-    });
-
-    const savedSession = localStorage.getItem("fawry_session_user");
-    if (savedSession) {
-      currentUser = JSON.parse(savedSession);
-      initAppForUser();
-    }
-  </script>
-</body>
-</html>
+      } catch
