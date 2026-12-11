@@ -97,6 +97,44 @@
       "مشكلة اخري"
     ];
 
+    function getLocalDayKey(ts = Date.now()) {
+      const d = new Date(ts);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDayKeyArabic(dayKey) {
+      if (!dayKey) return "";
+      const parts = dayKey.split("-");
+      if (parts.length !== 3) return dayKey;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return d.toLocaleDateString("ar-EG", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    }
+
+    function formatTimeArabic(ts) {
+      if (!ts) return "";
+      return new Date(ts).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function getCountdownToMidnight() {
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+      const diffMs = Math.max(0, midnight.getTime() - now.getTime());
+      const totalSec = Math.floor(diffMs / 1000);
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function getRecordDayKey(item) {
+      if (item && item.dayKey) return item.dayKey;
+      if (item && item.createdAt) return getLocalDayKey(item.createdAt);
+      return getLocalDayKey();
+    }
+
     let deferredInstallPrompt = null;
 
     let state = {
@@ -119,6 +157,10 @@
       supervisorPreviewReportId: null,
       autoFilledClosureAccount: "",
       autoFilledAuditAccount: "",
+      currentDayKey: getLocalDayKey(),
+      leaderViewMode: "today",
+      archiveSelectedDay: "",
+      toastMessage: "",
       passwordModal: {
         open: false,
         currentPin: "",
@@ -182,6 +224,48 @@
         error: ""
       }
     };
+
+    function showToast(msg) {
+      state.toastMessage = msg;
+      render();
+      clearTimeout(window.__FAWRY_TOAST_TIMER__);
+      window.__FAWRY_TOAST_TIMER__ = setTimeout(() => {
+        state.toastMessage = "";
+        render();
+      }, 2800);
+    }
+
+    async function copyTextToClipboard(text, label = "تم نسخ التقرير بنجاح") {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showToast("✅ " + label);
+      } catch (e) {
+        alert("تعذر النسخ التلقائي، يمكنك تحديد النص ونسخه يدوياً.");
+      }
+    }
+
+    function startMidnightWatcher() {
+      setInterval(() => {
+        const latestDay = getLocalDayKey();
+        if (latestDay !== state.currentDayKey) {
+          state.currentDayKey = latestDay;
+          state.leaderViewMode = "today";
+          render();
+        } else {
+          const el = document.getElementById("midnightCountdownBadge");
+          if (el) el.textContent = getCountdownToMidnight();
+        }
+      }, 1000);
+    }
 
     function getFawryLogoSvg(sizeClass = "w-14 h-14") {
       return `
@@ -348,6 +432,8 @@
       state.currentUser = user;
       state.showPreview = false;
       state.supervisorPreviewReportId = null;
+      state.leaderViewMode = "today";
+      state.currentDayKey = getLocalDayKey();
       localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({ id: user.id, code: user.code, pin: user.pin }));
       if (resetTab || !state.activeTab) {
         state.activeTab = getDefaultTabForRole(user.role);
@@ -702,6 +788,27 @@
       return [];
     }
 
+    function getPreviousDayKeys(reportsList) {
+      const today = state.currentDayKey;
+      const set = new Set();
+      (reportsList || []).forEach(r => {
+        const dk = getRecordDayKey(r);
+        if (dk && dk !== today) set.add(dk);
+      });
+      return Array.from(set).sort((a, b) => b.localeCompare(a));
+    }
+
+    function getLeaderActiveReports(allVisibleReports) {
+      const today = state.currentDayKey;
+      if (state.leaderViewMode === "today") {
+        return allVisibleReports.filter(r => getRecordDayKey(r) === today);
+      }
+      const prevDays = getPreviousDayKeys(allVisibleReports);
+      if (!prevDays.length) return [];
+      const chosenDay = prevDays.includes(state.archiveSelectedDay) ? state.archiveSelectedDay : prevDays[0];
+      return allVisibleReports.filter(r => getRecordDayKey(r) === chosenDay);
+    }
+
     function handleLoginSubmit(e) {
       e.preventDefault();
       const codeInput = (state.loginCode || "").trim();
@@ -853,7 +960,7 @@
       }
 
       state.passwordModal = { open: false, currentPin: "", newPin: "", confirmPin: "" };
-      alert("تم تغيير كلمة السر الخاصة بحسابك بنجاح.");
+      showToast("✅ تم تغيير كلمة السر بنجاح");
       render();
     }
 
@@ -870,7 +977,7 @@
       };
       state.users = state.users.map(u => u.id === userId ? updated : u);
       await cloudSave("users", userId, updated);
-      alert(`تم اعتماد حساب (${updated.name}) بدور (${roleLabel(updated.role)}).`);
+      showToast(`✅ تم اعتماد (${updated.name}) بدور (${roleLabel(updated.role)})`);
       render();
     }
 
@@ -893,7 +1000,7 @@
       };
       state.users = state.users.map(u => u.id === userId ? updated : u);
       await cloudSave("users", userId, updated);
-      alert(`تم تحديث دور وتبعية الحساب (${updated.name}) بنجاح.`);
+      showToast(`✅ تم حفظ التبعية للحساب (${updated.name})`);
       render();
     }
 
@@ -909,7 +1016,7 @@
       state.users = state.users.map(u => u.id === userId ? updated : u);
       state.resetPins[userId] = "";
       await cloudSave("users", userId, updated);
-      alert(`تم تعديل كلمة السر للحساب (${updated.name}) بنجاح.`);
+      showToast(`✅ تم تحديث كلمة السر للحساب (${updated.name})`);
       render();
     }
 
@@ -1004,44 +1111,41 @@
     function buildClosureWhatsAppText(rep, f) {
       const photoCount = (f.photos || []).length;
       const lines = [
-        "🟡 فوري لصيانة الماكينات | تقرير إغلاق طلب الصيانة",
+        "🟡 *فوري لصيانة الماكينات | تقرير إغلاق طلب الصيانة*",
         "==================================",
-        "👤 بيانات الموظف:",
-        `• اسم الموظف بالكامل: ${rep.name}`,
-        `• الرقم الوظيفي (HR ID): ${rep.code}`,
+        `👨‍💼 اسم الموظف بالكامل: ${rep.name}`,
+        `🆔 الرقم الوظيفي (HR ID): ${rep.code}`,
         "----------------------------------",
-        "🏪 بيانات العميل:",
-        `• رقم حساب التاجر: ${f.merchantAccount}`,
-        `• رقم تليفون التاجر: ${f.merchantPhone}`
+        `🏪 رقم حساب التاجر: ${f.merchantAccount}`,
+        `📞 رقم تليفون التاجر: ${f.merchantPhone}`
       ];
 
       if (f.replaceStatus === "العميل لديه جهاز اخر" && f.otherMerchantAccount.trim()) {
-        lines.push(`• رقم الحساب الآخر للعميل: ${f.otherMerchantAccount.trim()}`);
+        lines.push(`🔄 رقم الحساب الآخر للعميل: ${f.otherMerchantAccount.trim()}`);
       }
 
       lines.push(
         "----------------------------------",
-        "🖨️ بيانات الجهاز والصيانة:",
-        `• رقم سيريال الجهاز: ${f.serialNumber}`,
-        `• نوع موديل الجهاز: ${f.deviceModel}`,
-        `• نوع قسم الجهاز: ${f.departmentType}`,
-        `• نوع الشيت: ${f.sheetType}`,
-        `• حالة الربليس: ${f.replaceStatus}`
+        `🔢 رقم سيريال الجهاز: ${f.serialNumber}`,
+        `💻 نوع موديل الجهاز: ${f.deviceModel}`,
+        `🏷️ نوع قسم الجهاز: ${f.departmentType}`,
+        `📋 نوع الشيت: ${f.sheetType}`,
+        `🔁 حالة الربليس: ${f.replaceStatus}`
       );
 
       if (f.replaceStatus === "تم ربليس الجهاز" && f.replaceSerial.trim()) {
-        lines.push(`• رقم سيريال جهاز الربليس: ${f.replaceSerial.trim()}`);
+        lines.push(`🆕 رقم سيريال جهاز الربليس: ${f.replaceSerial.trim()}`);
       }
 
-      lines.push(`• حالة الجهاز بعد الصيانة: ${f.postMaintenanceStatus}`);
+      lines.push(`🛠️ حالة الجهاز بعد الصيانة: ${f.postMaintenanceStatus}`);
 
-      if (f.postMaintenanceStatus !== "مشكلة قطع غيار") {
-        lines.push(`• نوع العطل: ${f.issueType}`);
+      if (f.postMaintenanceStatus !== "مشكلة قطع غيار" && f.issueType) {
+        lines.push(`⚠️ نوع العطل: ${f.issueType}`);
       }
 
       lines.push(
-        `• الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
-        `• إرفاق الصور: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
+        `📝 الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
+        `🖼️ الصور المرفقة: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
         "=================================="
       );
 
@@ -1051,22 +1155,19 @@
     function buildAuditWhatsAppText(rep, f) {
       const photoCount = (f.photos || []).length;
       return [
-        "🔵 فوري لصيانة الماكينات | تقرير أوديت",
+        "🔵 *فوري لصيانة الماكينات | تقرير أوديت*",
         "==================================",
-        "👤 بيانات الموظف:",
-        `• اسم الموظف بالكامل: ${rep.name}`,
-        `• الرقم الوظيفي (HR ID): ${rep.code}`,
+        `👨‍💼 اسم الموظف بالكامل: ${rep.name}`,
+        `🆔 الرقم الوظيفي (HR ID): ${rep.code}`,
         "----------------------------------",
-        "🏪 بيانات العميل:",
-        `• رقم حساب التاجر: ${f.merchantAccount}`,
-        `• رقم هاتف التاجر: ${f.merchantPhone}`,
+        `🏪 رقم حساب التاجر: ${f.merchantAccount}`,
+        `📞 رقم هاتف التاجر: ${f.merchantPhone}`,
         "----------------------------------",
-        "🖨️ بيانات الجهاز:",
-        `• سريال الجهاز: ${f.serialNumber}`,
-        `• نوع الشيت: ${f.sheetType}`,
-        `• نوع الجهاز: ${f.deviceType}`,
-        `• الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
-        `• إرفاق الصور: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
+        `🔢 سريال الجهاز: ${f.serialNumber}`,
+        `📋 نوع الشيت: ${f.sheetType}`,
+        `🏷️ نوع الجهاز: ${f.deviceType}`,
+        `❗ سبب عدم اغلاق طلب الصيانة: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
+        `🖼️ الصور المرفقة: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
         "=================================="
       ].join("\n");
     }
@@ -1154,13 +1255,16 @@
       if (!rep || rep.role !== "rep") return;
       if (!validateCurrentRepForm()) return;
 
+      const nowTs = Date.now();
+      const dayKey = getLocalDayKey(nowTs);
       const isAudit = state.reportType === "audit";
+
       if (!isAudit) {
         const f = state.closureForm;
         const photosCopy = [...(f.photos || [])];
         const whatsappText = buildClosureWhatsAppText(rep, f);
         const record = {
-          id: "rep_" + Date.now(),
+          id: "rep_" + nowTs,
           type: "closure",
           typeLabel: "تقرير إغلاق طلب الصيانة",
           repId: rep.id,
@@ -1168,8 +1272,10 @@
           repCode: rep.code,
           supervisorId: rep.supervisorId || "",
           managerId: rep.managerId || "",
-          dateStr: new Date().toLocaleDateString("ar-EG"),
-          createdAt: Date.now(),
+          dayKey,
+          dateStr: new Date(nowTs).toLocaleDateString("ar-EG"),
+          timeStr: formatTimeArabic(nowTs),
+          createdAt: nowTs,
           merchantAccount: f.merchantAccount.trim(),
           serialNumber: f.serialNumber.trim(),
           merchantPhone: f.merchantPhone.trim(),
@@ -1215,7 +1321,7 @@
         const photosCopy = [...(f.photos || [])];
         const whatsappText = buildAuditWhatsAppText(rep, f);
         const record = {
-          id: "aud_" + Date.now(),
+          id: "aud_" + nowTs,
           type: "audit",
           typeLabel: "تقرير أوديت",
           repId: rep.id,
@@ -1223,8 +1329,10 @@
           repCode: rep.code,
           supervisorId: rep.supervisorId || "",
           managerId: rep.managerId || "",
-          dateStr: new Date().toLocaleDateString("ar-EG"),
-          createdAt: Date.now(),
+          dayKey,
+          dateStr: new Date(nowTs).toLocaleDateString("ar-EG"),
+          timeStr: formatTimeArabic(nowTs),
+          createdAt: nowTs,
           merchantAccount: f.merchantAccount.trim(),
           merchantPhone: f.merchantPhone.trim(),
           serialNumber: f.serialNumber.trim(),
@@ -1276,8 +1384,9 @@
         return;
       }
 
+      const nowTs = Date.now();
       const alertItem = {
-        id: "alrt_" + Date.now(),
+        id: "alrt_" + nowTs,
         targetType: "rep",
         senderId: sup.id,
         senderName: sup.name,
@@ -1289,20 +1398,22 @@
         merchantPhone: phone,
         sheetType,
         notes: (state.alertForm.notes || "").trim(),
-        dateStr: new Date().toLocaleDateString("ar-EG"),
-        createdAt: Date.now()
+        dayKey: getLocalDayKey(nowTs),
+        dateStr: new Date(nowTs).toLocaleDateString("ar-EG"),
+        createdAt: nowTs
       };
 
       state.alerts = [alertItem, ...state.alerts];
       await cloudSave("missed_visits", alertItem.id, alertItem);
 
       const waMsg = [
-        "⚠️ تنبيه جهاز متأخر / لم يتم زيارته",
+        "⚠️ *تنبيه جهاز متأخر / لم يتم زيارته*",
         "----------------------------------",
-        `المندوب: ${targetRep.name} (${targetRep.code})`,
-        `نوع الشيت: ${sheetType}`,
-        `رقم الحساب: ${acc}`,
-        `رقم تليفون التاجر: ${phone}`
+        `👨‍💼 المندوب: ${targetRep.name}`,
+        `🆔 الكود: ${targetRep.code}`,
+        `📋 نوع الشيت: ${sheetType}`,
+        `🏪 رقم الحساب: ${acc}`,
+        `📞 رقم تليفون التاجر: ${phone}`
       ].join("\n");
 
       state.alertForm.merchantAccount = "";
@@ -1333,8 +1444,9 @@
         return;
       }
 
+      const nowTs = Date.now();
       const alertItem = {
-        id: "alrt_" + Date.now(),
+        id: "alrt_" + nowTs,
         targetType: "supervisor",
         senderId: mgr.id,
         senderName: mgr.name,
@@ -1346,20 +1458,22 @@
         merchantPhone: phone,
         sheetType,
         notes: (state.managerAlertForm.notes || "").trim(),
-        dateStr: new Date().toLocaleDateString("ar-EG"),
-        createdAt: Date.now()
+        dayKey: getLocalDayKey(nowTs),
+        dateStr: new Date(nowTs).toLocaleDateString("ar-EG"),
+        createdAt: nowTs
       };
 
       state.alerts = [alertItem, ...state.alerts];
       await cloudSave("missed_visits", alertItem.id, alertItem);
 
       const waMsg = [
-        "⚠️ تنبيه متابعة للمشرف | جهاز متأخر / لم يتم زيارته من المندوب",
+        "⚠️ *تنبيه متابعة للمشرف | جهاز متأخر / لم يتم زيارته*",
         "----------------------------------",
-        `المشرف: ${targetSup.name} (${targetSup.code})`,
-        `نوع الشيت: ${sheetType}`,
-        `رقم الحساب: ${acc}`,
-        `رقم تليفون التاجر: ${phone}`
+        `👨‍💼 المشرف: ${targetSup.name}`,
+        `🆔 الكود: ${targetSup.code}`,
+        `📋 نوع الشيت: ${sheetType}`,
+        `🏪 رقم الحساب: ${acc}`,
+        `📞 رقم تليفون التاجر: ${phone}`
       ].join("\n");
 
       state.managerAlertForm.merchantAccount = "";
@@ -1371,7 +1485,6 @@
     }
 
     function getReportFormattedText(r) {
-      if (r.whatsappText) return r.whatsappText;
       if (r.type === "audit") {
         return buildAuditWhatsAppText(
           { name: r.repName || "", code: r.repCode || "" },
@@ -1408,11 +1521,12 @@
 
     function exportReportsToExcel(rows, filename = "تقارير_صيانة_فوري.xlsx") {
       if (!rows || !rows.length) {
-        alert("لا توجد تقارير متاحة للتصدير.");
+        alert("لا توجد تقارير متاحة للتصدير في هذا العرض.");
         return;
       }
       const exportData = rows.map(r => ({
         "التاريخ": r.dateStr || "",
+        "الوقت": r.timeStr || formatTimeArabic(r.createdAt) || "",
         "نوع التقرير": r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "تقرير إغلاق طلب الصيانة"),
         "اسم الموظف": r.repName || "",
         "الرقم الوظيفي": r.repCode || "",
@@ -1427,13 +1541,14 @@
         "رقم الحساب الآخر": r.otherMerchantAccount || "",
         "حالة الجهاز بعد الصيانة": r.postMaintenanceStatus || "",
         "نوع العطل": r.issueType || "",
-        "الملاحظات": r.notes || "",
+        "الملاحظات / سبب عدم الإغلاق": r.notes || "",
         "عدد الصور": (r.photos && r.photos.length) || r.photoCount || 0
       }));
 
       const ws = XLSX.utils.json_to_sheet(exportData);
       const colWidths = [
         { wch: 15 },
+        { wch: 12 },
         { wch: 24 },
         { wch: 22 },
         { wch: 16 },
@@ -1448,12 +1563,12 @@
         { wch: 22 },
         { wch: 34 },
         { wch: 22 },
-        { wch: 30 },
+        { wch: 34 },
         { wch: 12 }
       ];
       ws["!cols"] = colWidths;
 
-      const range = XLSX.utils.decode_range(ws["!ref"] || "A1:Q1");
+      const range = XLSX.utils.decode_range(ws["!ref"] || "A1:R1");
       for (let R = range.s.r; R <= range.e.r; ++R) {
         for (let C = range.s.c; C <= range.e.c; ++C) {
           const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
@@ -1468,7 +1583,7 @@
             font: {
               name: "Cairo",
               sz: R === 0 ? 11 : 10,
-              bold: R === 0 || C === 4 || C === 6
+              bold: R === 0 || C === 5 || C === 7
             },
             fill: R === 0 ? { fgColor: { rgb: "172554" } } : (R % 2 === 0 ? { fgColor: { rgb: "F8FAFC" } } : undefined),
             border: {
@@ -1484,7 +1599,7 @@
         }
       }
 
-      ws["!rows"] = Array.from({ length: range.e.r + 1 }, (_, idx) => ({ hpt: idx === 0 ? 28 : 24 }));
+      ws["!rows"] = Array.from({ length: range.e.r + 1 }, (_, idx) => ({ hpt: idx === 0 ? 28 : 26 }));
 
       const wb = XLSX.utils.book_new();
       wb.Workbook = wb.Workbook || {};
@@ -1499,6 +1614,15 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function renderToastBanner() {
+      if (!state.toastMessage) return "";
+      return `
+        <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900 text-white text-xs font-extrabold shadow-2xl border border-slate-700">
+          ${escapeHtml(state.toastMessage)}
+        </div>
+      `;
     }
 
     function renderLightboxModal() {
@@ -1865,15 +1989,15 @@
 
     function renderReportsStyledTable(reportsList, opts = {}) {
       if (!reportsList || !reportsList.length) {
-        return `<div class="p-8 text-center text-slate-500 text-xs font-bold bg-slate-50 rounded-2xl border border-slate-200">لا توجد تقارير مطابقة حالياً.</div>`;
+        return `<div class="p-8 text-center text-slate-500 text-xs font-bold bg-slate-50 rounded-2xl border border-slate-200">لا توجد تقارير مسجلة في هذا اليوم حتى الآن.</div>`;
       }
 
       return `
-        <div class="overflow-x-auto rounded-2xl border border-slate-300 shadow-sm bg-white">
+        <div class="overflow-x-auto max-h-[65vh] rounded-2xl border border-slate-300 shadow-sm bg-white">
           <table class="w-full text-right border-collapse">
-            <thead>
+            <thead class="sticky top-0 z-10 shadow-sm">
               <tr class="bg-blue-950 text-white text-xs font-extrabold">
-                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[115px] whitespace-nowrap">التاريخ</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[130px] whitespace-nowrap">التاريخ / الوقت</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[165px] whitespace-nowrap">نوع التقرير</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[160px] whitespace-nowrap">المندوب</th>
                 ${opts.showSupervisor ? `<th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">المشرف</th>` : ""}
@@ -1885,9 +2009,9 @@
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[190px] whitespace-nowrap">حالة الربليس</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[210px] whitespace-nowrap">بعد الصيانة</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[140px] whitespace-nowrap">نوع العطل</th>
-                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[200px] whitespace-nowrap">الملاحظات</th>
-                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">الصور</th>
-                <th class="py-3.5 px-4 border-b border-blue-900 min-w-[180px] whitespace-nowrap">إجراءات</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[215px] whitespace-nowrap">الملاحظات / سبب عدم الإغلاق</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[165px] whitespace-nowrap">الصور</th>
+                <th class="py-3.5 px-4 border-b border-blue-900 min-w-[185px] whitespace-nowrap">إجراءات</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 text-xs">
@@ -1898,10 +2022,14 @@
                 const isPreviewOpen = state.supervisorPreviewReportId === r.id;
                 const rowBg = idx % 2 === 0 ? "bg-white hover:bg-blue-50/40" : "bg-slate-50/80 hover:bg-blue-50/40";
                 const cardTitle = `${r.merchantAccount || ""} - ${r.serialNumber || ""}`;
+                const tStr = r.timeStr || formatTimeArabic(r.createdAt);
 
                 return `
                   <tr class="${rowBg} align-top transition">
-                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-700 whitespace-normal break-words">${escapeHtml(r.dateStr || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-700 whitespace-normal break-words">
+                      <div>${escapeHtml(r.dateStr || "")}</div>
+                      ${tStr ? `<div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(tStr)}</div>` : ""}
+                    </td>
                     <td class="py-3.5 px-4 border-l border-slate-200 whitespace-normal break-words">
                       <span class="inline-block px-2.5 py-1 rounded-lg font-extrabold ${r.type === "audit" ? "bg-indigo-100 text-indigo-900" : "bg-emerald-100 text-emerald-900"}">
                         ${escapeHtml(r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "تقرير إغلاق طلب الصيانة"))}
@@ -1939,8 +2067,10 @@
                         <div class="flex flex-wrap gap-1.5">
                           ${photos.map((p, pIdx) => `
                             <button type="button" onclick='openImageLightbox(${JSON.stringify(photos)}, ${pIdx}, ${JSON.stringify(cardTitle)})'
-                              class="w-12 h-12 rounded-lg overflow-hidden border border-slate-300 bg-white hover:ring-2 hover:ring-blue-600 transition shrink-0">
+                              title="صورة ${pIdx + 1} - اضغط للتكبير"
+                              class="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-300 bg-white hover:ring-2 hover:ring-blue-600 transition shrink-0">
                               <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                              <span class="absolute bottom-0 right-0 bg-slate-900/80 text-white text-[9px] font-bold px-1">${pIdx + 1}</span>
                             </button>
                           `).join("")}
                         </div>
@@ -1950,7 +2080,11 @@
                       <div class="flex flex-col gap-1.5">
                         <button type="button" onclick="state.supervisorPreviewReportId = (state.supervisorPreviewReportId === '${r.id}' ? null : '${r.id}'); render();"
                           class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-[11px]">
-                          ${isPreviewOpen ? "إخفاء المعاينة" : "معاينة التقرير"}
+                          ${isPreviewOpen ? "إخفاء المعاينة" : "👁️ معاينة"}
+                        </button>
+                        <button type="button" onclick='copyTextToClipboard(${JSON.stringify(text)}, "تم نسخ التقرير بالإيموشنات")'
+                          class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-[11px]">
+                          📋 نسخ النص
                         </button>
                         <button type="button" onclick='sendToWhatsAppWithPhotos(${JSON.stringify(text)}, ${JSON.stringify(photos)})'
                           class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px]">
@@ -1964,7 +2098,11 @@
                       <td colspan="${opts.showSupervisor ? 15 : 14}" class="p-4">
                         <div class="flex items-center justify-between text-xs font-extrabold text-amber-400 mb-2">
                           <span>معاينة التقرير بتنسيق الواتساب</span>
-                          <button type="button" onclick="state.supervisorPreviewReportId = null; render();" class="text-slate-300 hover:text-white">إغلاق ×</button>
+                          <div class="flex items-center gap-2">
+                            <button type="button" onclick='copyTextToClipboard(${JSON.stringify(text)}, "تم نسخ نص التقرير")'
+                              class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-[11px]">📋 نسخ سريع</button>
+                            <button type="button" onclick="state.supervisorPreviewReportId = null; render();" class="text-slate-300 hover:text-white">إغلاق ×</button>
+                          </div>
                         </div>
                         <pre class="whitespace-pre-wrap text-xs font-bold leading-relaxed font-sans text-slate-100">${escapeHtml(text)}</pre>
                       </td>
@@ -1984,6 +2122,7 @@
       const supObj = opts.showSupervisor ? state.users.find(u => u.id === r.supervisorId) : null;
       const isPreviewOpen = state.supervisorPreviewReportId === r.id;
       const cardTitle = `${r.merchantAccount || ""} - ${r.serialNumber || ""}`;
+      const tStr = r.timeStr || formatTimeArabic(r.createdAt);
 
       return `
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -1996,7 +2135,7 @@
               <span class="text-xs text-slate-600">• سيريال: <strong>${escapeHtml(r.serialNumber || "")}</strong></span>
               <span class="text-xs text-slate-600">• شيت: <strong>${escapeHtml(r.sheetType || "")}</strong></span>
             </div>
-            <span class="text-xs text-slate-500">${escapeHtml(r.dateStr || "")}</span>
+            <span class="text-xs text-slate-500">${escapeHtml(r.dateStr || "")} ${tStr ? `• ${escapeHtml(tStr)}` : ""}</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs text-slate-700">
@@ -2014,7 +2153,11 @@
 
           ${r.replaceSerial ? `<div class="text-xs text-blue-900">سيريال جهاز الربليس: <strong>${escapeHtml(r.replaceSerial)}</strong></div>` : ""}
           ${r.otherMerchantAccount ? `<div class="text-xs text-blue-900">رقم الحساب الآخر للعميل: <strong>${escapeHtml(r.otherMerchantAccount)}</strong></div>` : ""}
-          ${r.notes ? `<div class="text-xs text-slate-800 bg-white p-2.5 rounded-xl border border-slate-200">ملاحظات: ${escapeHtml(r.notes)}</div>` : ""}
+          ${r.notes ? `
+            <div class="text-xs text-slate-800 bg-white p-2.5 rounded-xl border border-slate-200">
+              <strong>${r.type === "audit" ? "سبب عدم اغلاق طلب الصيانة:" : "ملاحظات:"}</strong> ${escapeHtml(r.notes)}
+            </div>
+          ` : ""}
 
           ${photos.length > 0 ? `
             <div class="space-y-1.5">
@@ -2022,8 +2165,9 @@
               <div class="flex flex-wrap gap-2">
                 ${photos.map((p, pIdx) => `
                   <button type="button" onclick='openImageLightbox(${JSON.stringify(photos)}, ${pIdx}, ${JSON.stringify(cardTitle)})'
-                    class="w-20 h-20 rounded-xl overflow-hidden border border-slate-300 bg-white hover:ring-2 hover:ring-blue-600 transition">
+                    class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-300 bg-white hover:ring-2 hover:ring-blue-600 transition">
                     <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                    <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold">صورة ${pIdx + 1}</span>
                   </button>
                 `).join("")}
               </div>
@@ -2047,6 +2191,10 @@
                 ${isPreviewOpen ? "إخفاء المعاينة" : "👁️ معاينة التقرير"}
               </button>
             ` : ""}
+            <button type="button" onclick='copyTextToClipboard(${JSON.stringify(text)}, "تم نسخ التقرير بالإيموشنات")'
+              class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">
+              📋 نسخ النص
+            </button>
             <button type="button" onclick='sendToWhatsAppWithPhotos(${JSON.stringify(text)}, ${JSON.stringify(photos)})'
               class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
               إرسال / مشاركة واتساب
@@ -2278,6 +2426,7 @@
                         ${cf.photos.map((p, idx) => `
                           <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
                             <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                            <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[9px] font-bold">صورة ${idx + 1}</span>
                             <button type="button" onclick="removePhoto('closureForm', ${idx})"
                               class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-bold">×</button>
                           </div>
@@ -2334,10 +2483,10 @@
                   </div>
 
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات الأوديت</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">سبب عدم اغلاق طلب الصيانة</label>
                     <textarea rows="2" value="${escapeHtml(af.notes)}"
                       oninput="state.auditForm.notes = this.value"
-                      placeholder="أي ملاحظات إضافية..."
+                      placeholder="اكتب سبب عدم اغلاق طلب الصيانة بالتفصيل..."
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600">${escapeHtml(af.notes)}</textarea>
                   </div>
 
@@ -2357,6 +2506,7 @@
                         ${af.photos.map((p, idx) => `
                           <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
                             <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                            <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[9px] font-bold">صورة ${idx + 1}</span>
                             <button type="button" onclick="removePhoto('auditForm', ${idx})"
                               class="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-bold">×</button>
                           </div>
@@ -2368,10 +2518,14 @@
 
                 ${state.showPreview && draft ? `
                   <div class="p-4 rounded-2xl bg-slate-900 text-slate-100 space-y-3 border border-slate-700">
-                    <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2">
                       <span class="text-xs font-extrabold text-amber-400">👁️ معاينة التقرير قبل الإرسال على واتساب</span>
-                      <button type="button" onclick="state.showPreview=false; render();"
-                        class="text-xs text-slate-300 hover:text-white font-bold">تعديل البيانات</button>
+                      <div class="flex items-center gap-2">
+                        <button type="button" onclick='copyTextToClipboard(${JSON.stringify(draft.text)}, "تم نسخ التقرير بالإيموشنات")'
+                          class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold">📋 نسخ النص</button>
+                        <button type="button" onclick="state.showPreview=false; render();"
+                          class="text-xs text-slate-300 hover:text-white font-bold">تعديل البيانات</button>
+                      </div>
                     </div>
                     <pre class="whitespace-pre-wrap text-xs leading-relaxed font-sans text-slate-100">${escapeHtml(draft.text)}</pre>
                     ${draft.photos.length > 0 ? `
@@ -2401,15 +2555,57 @@
       `;
     }
 
+    function renderDayControlBar(allVisibleReports) {
+      const prevDays = getPreviousDayKeys(allVisibleReports);
+      const isArchive = state.leaderViewMode === "archive";
+      const activeArchiveDay = prevDays.includes(state.archiveSelectedDay) ? state.archiveSelectedDay : (prevDays[0] || "");
+
+      return `
+        <div class="glass-card p-4 flex flex-wrap items-center justify-between gap-3 border-r-4 ${isArchive ? "border-r-indigo-600" : "border-r-blue-700"}">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-extrabold text-slate-900">
+                ${isArchive ? "📂 أرشيف الأيام السابقة" : "📅 شغل اليوم الحالي"}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isArchive ? "bg-indigo-100 text-indigo-900" : "bg-blue-100 text-blue-900"}">
+                ${isArchive ? (activeArchiveDay ? formatDayKeyArabic(activeArchiveDay) : "لا توجد أيام سابقة") : formatDayKeyArabic(state.currentDayKey)}
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 font-bold">
+              يتجدد عداد وجدول اليوم تلقائياً الساعة 12:00 منتصف الليل • المتبقي: <span id="midnightCountdownBadge" class="text-blue-800 font-extrabold">${getCountdownToMidnight()}</span>
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="state.leaderViewMode='today'; render();"
+              class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${!isArchive ? "bg-blue-700 text-white shadow" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}">
+              شغل اليوم
+            </button>
+            <button type="button" onclick="state.leaderViewMode='archive'; ${!state.archiveSelectedDay && prevDays[0] ? `state.archiveSelectedDay='${prevDays[0]}';` : ""} render();"
+              class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${isArchive ? "bg-indigo-700 text-white shadow" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}">
+              الأيام السابقة / الأرشيف (${prevDays.length})
+            </button>
+            ${isArchive && prevDays.length > 0 ? `
+              <select onchange="state.archiveSelectedDay = this.value; render();"
+                class="px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50/50 text-xs font-extrabold text-slate-900">
+                ${prevDays.map(dk => `<option value="${dk}" ${activeArchiveDay === dk ? "selected" : ""}>${formatDayKeyArabic(dk)}</option>`).join("")}
+              </select>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    }
+
     function renderSupervisorPanel() {
       const sup = state.currentUser;
       const teamReps = getTeamRepsForSupervisor(sup.id);
-      const visibleReports = getVisibleReportsForUser(sup);
+      const allVisibleReports = getVisibleReportsForUser(sup);
+      const activeDayReports = getLeaderActiveReports(allVisibleReports);
       const visibleAlerts = getVisibleAlertsForUser(sup);
       const visibleFeedbacks = getVisibleFeedbacksForUser(sup);
 
       const q = (state.searchQuery || "").trim().toLowerCase();
-      const filteredReports = visibleReports.filter(r => {
+      const filteredReports = activeDayReports.filter(r => {
         const matchesType = state.filterType === "all" || r.type === state.filterType;
         const matchesQuery = !q ||
           (r.merchantAccount || "").toLowerCase().includes(q) ||
@@ -2420,24 +2616,32 @@
         return matchesType && matchesQuery;
       });
 
+      const closureCount = activeDayReports.filter(r => r.type === "closure").length;
+      const auditCount = activeDayReports.filter(r => r.type === "audit").length;
+      const closureRate = activeDayReports.length ? Math.round((closureCount / activeDayReports.length) * 100) : 0;
+
       const selectedRepId = state.alertForm.repId && teamReps.some(r => r.id === state.alertForm.repId)
         ? state.alertForm.repId
         : (teamReps[0] ? teamReps[0].id : "");
 
       return `
         <div class="space-y-6">
+          ${renderDayControlBar(allVisibleReports)}
+
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="glass-card p-4">
-              <div class="text-xs text-slate-500 font-bold">التقارير المحفوظة للفريق</div>
-              <div class="text-2xl font-extrabold text-blue-700 mt-1">${filteredReports.length}</div>
-            </div>
-            <div class="glass-card p-4">
-              <div class="text-xs text-slate-500 font-bold">تقرير أوديت</div>
-              <div class="text-2xl font-extrabold text-indigo-700 mt-1">${filteredReports.filter(r => r.type === "audit").length}</div>
+              <div class="text-xs text-slate-500 font-bold">${state.leaderViewMode === "today" ? "تقارير الفريق اليوم" : "تقارير اليوم المحدد"}</div>
+              <div class="text-2xl font-extrabold text-blue-700 mt-1">${activeDayReports.length}</div>
+              <div class="text-[11px] text-slate-400 font-bold mt-0.5">إجمالي الأرشيف: ${allVisibleReports.length}</div>
             </div>
             <div class="glass-card p-4">
               <div class="text-xs text-slate-500 font-bold">تقرير إغلاق طلب الصيانة</div>
-              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${filteredReports.filter(r => r.type !== "audit").length}</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${closureCount}</div>
+              <div class="text-[11px] text-emerald-700 font-bold mt-0.5">نسبة الإغلاق: ${closureRate}%</div>
+            </div>
+            <div class="glass-card p-4">
+              <div class="text-xs text-slate-500 font-bold">تقرير أوديت</div>
+              <div class="text-2xl font-extrabold text-indigo-700 mt-1">${auditCount}</div>
             </div>
             <div class="glass-card p-4">
               <div class="text-xs text-slate-500 font-bold">المناديب التابعون</div>
@@ -2526,13 +2730,21 @@
           <div class="glass-card p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="text-lg font-extrabold text-slate-900">تقارير المناديب (محفوظة مدى الحياة مع الصور)</h3>
-                <p class="text-xs text-slate-500">جدول منسق لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
+                <h3 class="text-lg font-extrabold text-slate-900">
+                  ${state.leaderViewMode === "today" ? "تقارير المناديب لليوم الحالي" : "تقارير المناديب للأرشيف المحدد"}
+                </h3>
+                <p class="text-xs text-slate-500">جدول منسق بعناوين مثبتة لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
-              <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
-                class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
-                ⬇ تصدير إكسيل منسق (RTL)
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="exportReportsToExcel(getLeaderActiveReports(getVisibleReportsForUser(state.currentUser)), 'تقارير_اليوم_فوري.xlsx')"
+                  class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
+                  ⬇ تصدير المعروض إكسيل
+                </button>
+                <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser), 'كل_التقارير_فوري.xlsx')"
+                  class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
+                  ⬇ تصدير كل الأيام إكسيل
+                </button>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -2557,12 +2769,13 @@
     function renderManagerPanel() {
       const mgr = state.currentUser;
       const subordinateSups = getSubordinateSupervisors(mgr.id);
-      const visibleReports = getVisibleReportsForUser(mgr);
+      const allVisibleReports = getVisibleReportsForUser(mgr);
+      const activeDayReports = getLeaderActiveReports(allVisibleReports);
       const visibleAlerts = getVisibleAlertsForUser(mgr);
       const visibleFeedbacks = getVisibleFeedbacksForUser(mgr);
 
       const q = (state.searchQuery || "").trim().toLowerCase();
-      const filteredReports = visibleReports.filter(r => {
+      const filteredReports = activeDayReports.filter(r => {
         const supObj = state.users.find(u => u.id === r.supervisorId);
         const matchesType = state.filterType === "all" || r.type === state.filterType;
         const matchesQuery = !q ||
@@ -2575,24 +2788,32 @@
         return matchesType && matchesQuery;
       });
 
+      const closureCount = activeDayReports.filter(r => r.type === "closure").length;
+      const auditCount = activeDayReports.filter(r => r.type === "audit").length;
+      const closureRate = activeDayReports.length ? Math.round((closureCount / activeDayReports.length) * 100) : 0;
+
       const selectedSupId = state.managerAlertForm.supervisorId && subordinateSups.some(s => s.id === state.managerAlertForm.supervisorId)
         ? state.managerAlertForm.supervisorId
         : (subordinateSups[0] ? subordinateSups[0].id : "");
 
       return `
         <div class="space-y-6">
+          ${renderDayControlBar(allVisibleReports)}
+
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="glass-card p-4">
-              <div class="text-xs text-slate-500 font-bold">التقارير المحفوظة للمنطقة</div>
-              <div class="text-2xl font-extrabold text-blue-700 mt-1">${filteredReports.length}</div>
-            </div>
-            <div class="glass-card p-4">
-              <div class="text-xs text-slate-500 font-bold">تقرير أوديت</div>
-              <div class="text-2xl font-extrabold text-indigo-700 mt-1">${filteredReports.filter(r => r.type === "audit").length}</div>
+              <div class="text-xs text-slate-500 font-bold">${state.leaderViewMode === "today" ? "تقارير المنطقة اليوم" : "تقارير اليوم المحدد"}</div>
+              <div class="text-2xl font-extrabold text-blue-700 mt-1">${activeDayReports.length}</div>
+              <div class="text-[11px] text-slate-400 font-bold mt-0.5">إجمالي الأرشيف: ${allVisibleReports.length}</div>
             </div>
             <div class="glass-card p-4">
               <div class="text-xs text-slate-500 font-bold">تقرير إغلاق طلب الصيانة</div>
-              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${filteredReports.filter(r => r.type !== "audit").length}</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${closureCount}</div>
+              <div class="text-[11px] text-emerald-700 font-bold mt-0.5">نسبة الإغلاق: ${closureRate}%</div>
+            </div>
+            <div class="glass-card p-4">
+              <div class="text-xs text-slate-500 font-bold">تقرير أوديت</div>
+              <div class="text-2xl font-extrabold text-indigo-700 mt-1">${auditCount}</div>
             </div>
             <div class="glass-card p-4">
               <div class="text-xs text-slate-500 font-bold">المشرفون التابعون</div>
@@ -2609,13 +2830,14 @@
                 ${subordinateSups.map(sup => {
                   const supReps = getTeamRepsForSupervisor(sup.id);
                   const supRepIds = new Set(supReps.map(r => r.id));
-                  const supReports = visibleReports.filter(rep => supRepIds.has(rep.repId) || rep.supervisorId === sup.id);
+                  const supTodayReports = activeDayReports.filter(rep => supRepIds.has(rep.repId) || rep.supervisorId === sup.id);
+                  const supAllReports = allVisibleReports.filter(rep => supRepIds.has(rep.repId) || rep.supervisorId === sup.id);
                   const supAlertsCount = state.alerts.filter(a => a.supervisorId === sup.id || a.senderId === sup.id).length;
                   return `
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                       <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(sup.name)} <span class="text-xs text-slate-500">(${escapeHtml(sup.code)})</span></div>
                       <div class="text-xs text-slate-600">مناديب الفريق: <strong>${supReps.length}</strong></div>
-                      <div class="text-xs text-blue-700 font-bold">تقارير الفريق: ${supReports.length} • تنبيهات: ${supAlertsCount}</div>
+                      <div class="text-xs text-blue-700 font-bold">تقارير العرض الحالي: ${supTodayReports.length} • الكل: ${supAllReports.length} • تنبيهات: ${supAlertsCount}</div>
                     </div>
                   `;
                 }).join("")}
@@ -2707,13 +2929,21 @@
           <div class="glass-card p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="text-lg font-extrabold text-slate-900">تقارير فرق المشرفين (محفوظة مدى الحياة مع الصور)</h3>
-                <p class="text-xs text-slate-500">جدول منسق لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
+                <h3 class="text-lg font-extrabold text-slate-900">
+                  ${state.leaderViewMode === "today" ? "تقارير فرق المشرفين لليوم الحالي" : "تقارير فرق المشرفين للأرشيف المحدد"}
+                </h3>
+                <p class="text-xs text-slate-500">جدول منسق بعناوين مثبتة لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
-              <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
-                class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
-                ⬇ تصدير إكسيل منسق (RTL)
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="exportReportsToExcel(getLeaderActiveReports(getVisibleReportsForUser(state.currentUser)), 'تقارير_اليوم_فوري.xlsx')"
+                  class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
+                  ⬇ تصدير المعروض إكسيل
+                </button>
+                <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser), 'كل_التقارير_فوري.xlsx')"
+                  class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
+                  ⬇ تصدير كل الأيام إكسيل
+                </button>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -2785,6 +3015,7 @@
         ${renderCameraModal()}
         ${renderPasswordModal()}
         ${renderLightboxModal()}
+        ${renderToastBanner()}
       `;
     }
 
@@ -2797,6 +3028,7 @@
     setupPwaManifestAndServiceWorker();
     loadLocalState();
     initCloudListeners();
+    startMidnightWatcher();
     render();
   </script>
 </body>
