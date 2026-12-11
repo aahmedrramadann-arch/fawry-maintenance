@@ -3,7 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#004B87" />
+  <meta name="description" content="نظام تقارير صيانة ماكينات نقاط البيع فوري - Fawry POS Field Maintenance Reports" />
   <title>نظام تقارير صيانة ماكينات فوري | POS Field Reports</title>
+
+  <!-- Inline Web App Manifest & SVG App Icon for PWA / APK Builders -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23004B87'/%3E%3Cpath d='M110 140C110 112 132 90 160 90H340L312 145H172C163 145 156 152 156 161V205H296L268 260H156V415H110V140Z' fill='%23FFD200'/%3E%3Ccircle cx='355' cy='345' r='82' fill='%23FFD200'/%3E%3Cpath d='M330 345L348 363L384 327' stroke='%23003366' stroke-width='18' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <script>
+    (function() {
+      const iconSvg = encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='110' fill='#004B87'/><path d='M110 140C110 112 132 90 160 90H340L312 145H172C163 145 156 152 156 161V205H296L268 260H156V415H110V140Z' fill='#FFD200'/><circle cx='355' cy='345' r='82' fill='#FFD200'/><path d='M330 345L348 363L384 327' stroke='#003366' stroke-width='18' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>`);
+      const iconDataUri = `data:image/svg+xml,${iconSvg}`;
+      const manifestObj = {
+        name: "تقارير صيانة ماكينات فوري",
+        short_name: "صيانة فوري",
+        description: "نظام تقارير صيانة ماكينات نقاط البيع فوري - Fawry POS Maintenance",
+        start_url: "./",
+        scope: "./",
+        display: "standalone",
+        background_color: "#004B87",
+        theme_color: "#004B87",
+        dir: "rtl",
+        lang: "ar",
+        icons: [
+          {
+            src: iconDataUri,
+            sizes: "192x192",
+            type: "image/svg+xml",
+            purpose: "any"
+          },
+          {
+            src: iconDataUri,
+            sizes: "512x512",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+      const linkEl = document.getElementById("pwaManifestLink");
+      if (linkEl) linkEl.href = URL.createObjectURL(blob);
+    })();
+  </script>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Cairo -->
@@ -356,22 +398,7 @@
                 </button>
               </div>
             </div>
-            <div id="faultChipsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              <button type="button" onclick="toggleFaultOption('سوفت')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>سوفت</span></button>
-              <button type="button" onclick="toggleFaultOption('سوكت')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>سوكت</span></button>
-              <button type="button" onclick="toggleFaultOption('مدخل كروت الفيزا والكهرباء')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مدخل كروت الفيزا والكهرباء</span></button>
-              <button type="button" onclick="toggleFaultOption('شاشة')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>شاشة</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة شبكة')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة شبكة</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة بطارية')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة بطارية</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة باب طابعة')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة باب طابعة</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة رول')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة رول</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة شاحن')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة شاحن</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة زرار باور')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة زرار باور</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة سيكورتي')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة سيكورتي</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة تمبر')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة تمبر</span></button>
-              <button type="button" onclick="toggleFaultOption('مشكلة طابعة')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-white text-slate-700 border-slate-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-400"></i><span>مشكلة طابعة</span></button>
-              <button type="button" onclick="toggleFaultOption('بدون مشاكل نهائيا')" class="px-3 py-2.5 rounded-xl text-xs font-bold border bg-emerald-50 text-emerald-800 border-emerald-300 text-right flex items-center gap-1.5"><i class="fa-regular fa-circle text-emerald-600"></i><span>بدون مشاكل نهائيا</span></button>
-            </div>
+            <div id="faultChipsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
           </div>
 
           <!-- Visit Notes -->
@@ -898,32 +925,27 @@
         const matchedReport = reports.find(r => (r.merchantCode || '').trim().toLowerCase() === code.toLowerCase());
 
         if (matchedReport) {
-          // Fill Serial Number (use replacement serial if last visit was a replace, otherwise original serial)
           const latestSerial = matchedReport.replaceSerial || matchedReport.serialNumber || '';
           const serialEl = document.getElementById('serialNumber');
           if (serialEl && latestSerial) {
             serialEl.value = latestSerial;
           }
 
-          // Fill Machine Department
           const deptEl = document.getElementById('machineDepartment');
           if (deptEl && matchedReport.machineDepartment) {
             deptEl.value = matchedReport.machineDepartment;
           }
 
-          // Fill Merchant Phone
           const phoneEl = document.getElementById('merchantPhone');
           if (phoneEl && matchedReport.merchantPhone) {
             phoneEl.value = matchedReport.merchantPhone;
           }
 
-          // Fill Merchant Name if currently empty
           const nameEl = document.getElementById('merchantName');
           if (nameEl && !nameEl.value.trim() && matchedReport.merchantName) {
             nameEl.value = matchedReport.merchantName;
           }
 
-          // Fill Machine Model if available
           const modelEl = document.getElementById('machineModel');
           if (modelEl && matchedReport.machineModel) {
             modelEl.value = matchedReport.machineModel;
@@ -1046,14 +1068,12 @@
         messageText: reportText
       };
 
-      // Save to LocalStorage
       const existing = JSON.parse(localStorage.getItem(STORAGE_KEY_REPORTS) || '[]');
       existing.unshift(reportRecord);
       localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(existing));
       updateHistoryBadge();
       showToast('تم حفظ التقرير في السجل بنجاح ✅', 'success');
 
-      // Prepare Image Files if any
       const photoEntries = [
         { slot: 'machine', item: capturedPhotos.machine },
         { slot: 'receipt', item: capturedPhotos.receipt },
@@ -1085,7 +1105,6 @@
         }
       }
 
-      // Download named photos automatically if present
       if (files.length > 0) {
         for (const p of photoEntries) {
           const a = document.createElement('a');
@@ -1097,7 +1116,6 @@
         }
       }
 
-      // Open WhatsApp with encoded text
       const waRaw = (document.getElementById('waNumber')?.value || '').replace(/[^\d]/g, '');
       const encodedText = encodeURIComponent(reportText);
       const waUrl = waRaw ? `https://wa.me/${waRaw}?text=${encodedText}` : `https://wa.me/?text=${encodedText}`;
@@ -1142,7 +1160,7 @@
         return;
       }
 
-      container.innerHTML = filtered.map((r, idx) => {
+      container.innerHTML = filtered.map((r) => {
         const faultsStr = (r.faults || []).join(' + ') || 'غير محدد';
         const thumbs = [r.photos?.machine, r.photos?.receipt, r.photos?.extra].filter(Boolean);
         return `
@@ -1367,17 +1385,14 @@
       ctx.fillStyle = 'rgba(0, 51, 102, 0.82)';
       ctx.fillRect(0, height - barHeight, width, barHeight);
 
-      // Top yellow accent line on watermark bar
       ctx.fillStyle = '#FFD200';
       ctx.fillRect(0, height - barHeight, width, 3);
 
-      // Fawry Maintenance Brand Tag on Left Side of Watermark
       ctx.fillStyle = '#FFD200';
       ctx.font = `900 ${Math.max(13, Math.round(barHeight * 0.42))}px Cairo, sans-serif`;
       ctx.textAlign = 'left';
       ctx.fillText('FAWRY POS MAINTENANCE 🛠️', 14, height - Math.round(barHeight * 0.32));
 
-      // Report & Technician Details on Right Side
       ctx.fillStyle = '#FFFFFF';
       ctx.font = `bold ${Math.max(13, Math.round(barHeight * 0.42))}px Cairo, sans-serif`;
       ctx.textAlign = 'right';
