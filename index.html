@@ -58,15 +58,40 @@
     };
 
     const STORAGE_KEYS = {
-      session: "fawry_pos_session_v3",
-      users: "fawry_pos_users_v3",
-      reports: "fawry_pos_reports_v3",
-      alerts: "fawry_pos_alerts_v3",
-      feedbacks: "fawry_pos_feedbacks_v3"
+      session: "fawry_pos_session_v4",
+      users: "fawry_pos_users_v4",
+      reports: "fawry_pos_reports_v4",
+      alerts: "fawry_pos_alerts_v4",
+      feedbacks: "fawry_pos_feedbacks_v4"
     };
 
     const SHEET_TYPES = ["fast repair", "courier", "fawry plus", "same day"];
-    const DEVICE_TYPES = ["تأمين ريتيل", "تأمين فيزة", "تمليك تجار", "تمليك شركة"];
+    const DEVICE_TYPES = ["تأمين ريتيل", "تأمين فيزة", "تمليك تجار", "تمليك شركة", "fmcg"];
+    const DEVICE_MODELS = ["PAX A930", "PAX A960", "NEXGO", "Verifone 520", "Verifone520c"];
+    const REPLACE_STATUSES = [
+      "تم ربليس الجهاز",
+      "العميل لديه جهاز اخر",
+      "لم يتوفر جهاز ربليس لدي المندوب",
+      "الجهاز غير مصنف للربليس"
+    ];
+    const POST_MAINTENANCE_STATUSES = [
+      "تم سفر الجهاز",
+      "الجهاز بدون مشاكل صيانة",
+      "تم إصلاح الجهاز وتسليمه للتاجر",
+      "تحت الفحص والصيانة",
+      "مغلق / التاجر غير متواجد"
+    ];
+    const VISIT_OR_ISSUE_TYPES = [
+      "سوكت",
+      "شاشة",
+      "بطارية",
+      "طابعة / رول ورق",
+      "شبكة / اتصال",
+      "كارت / شريحة",
+      "تحديث سيستم",
+      "زيارة أوديت / مطابقة",
+      "أخرى"
+    ];
 
     let state = {
       authMode: "login",
@@ -84,17 +109,18 @@
       feedbacks: [],
       activeTab: "",
       reportType: "closure",
-      // حقول إغلاق طلب الصيانة
+      // حقول تقرير إغلاق طلب الصيانة
       closureForm: {
         merchantAccount: "",
         serialNumber: "",
         merchantPhone: "",
-        deviceModel: "Pax A930",
+        deviceModel: "PAX A930",
         departmentType: "تأمين ريتيل",
         sheetType: "same day",
         replaceStatus: "تم ربليس الجهاز",
         replaceSerial: "",
-        postMaintenanceStatus: "سفر الجهاز",
+        otherMerchantAccount: "",
+        postMaintenanceStatus: "تم سفر الجهاز",
         visitOrIssueType: "سوكت",
         notes: "",
         photos: []
@@ -109,14 +135,21 @@
         notes: "",
         photos: []
       },
-      // إرسال تنبيه جهاز متأخر / لم يُزر من المشرف أو مدير المنطقة
+      // تنبيهات المشرف للمندوب
       alertForm: {
         repId: "",
         merchantAccount: "",
         merchantPhone: "",
         notes: ""
       },
-      // الفيدباك من المندوب للمشرف/مدير المنطقة
+      // تنبيهات مدير المنطقة للمشرف التابع له
+      managerAlertForm: {
+        supervisorId: "",
+        merchantAccount: "",
+        merchantPhone: "",
+        notes: ""
+      },
+      // الفيدباك
       feedbackForm: {
         supervisorId: "",
         merchantAccount: "",
@@ -126,7 +159,13 @@
       filterType: "all",
       adminSearch: "",
       resetPins: {},
-      hierarchyAssignments: {}
+      hierarchyAssignments: {},
+      cameraModal: {
+        open: false,
+        targetFormKey: "auditForm",
+        stream: null,
+        error: ""
+      }
     };
 
     function loadLocalState() {
@@ -180,9 +219,13 @@
       if (resetTab || !state.activeTab) {
         state.activeTab = getDefaultTabForRole(user.role);
       }
-      if ((user.role === "supervisor" || user.role === "manager") && !state.alertForm.repId) {
-        const teamReps = getTeamRepsForUser(user);
+      if (user.role === "supervisor" && !state.alertForm.repId) {
+        const teamReps = getTeamRepsForSupervisor(user.id);
         if (teamReps.length > 0) state.alertForm.repId = teamReps[0].id;
+      }
+      if (user.role === "manager" && !state.managerAlertForm.supervisorId) {
+        const sups = getSubordinateSupervisors(user.id);
+        if (sups.length > 0) state.managerAlertForm.supervisorId = sups[0].id;
       }
       if (user.role === "rep" && !state.feedbackForm.supervisorId) {
         const sup = state.users.find(u => u.id === user.supervisorId);
@@ -287,20 +330,10 @@
       return state.users.filter(u => u.role === "rep" && u.supervisorId === supervisorId);
     }
 
-    function getTeamRepsForUser(user) {
-      if (!user) return [];
-      if (user.role === "supervisor") {
-        return getTeamRepsForSupervisor(user.id);
-      }
-      if (user.role === "manager") {
-        const sups = getSubordinateSupervisors(user.id);
-        const supIds = new Set(sups.map(s => s.id));
-        const directOrUnderSups = state.users.filter(
-          u => u.role === "rep" && (supIds.has(u.supervisorId) || u.managerId === user.id)
-        );
-        return directOrUnderSups;
-      }
-      return [];
+    function getTeamRepsForManager(managerId) {
+      const sups = getSubordinateSupervisors(managerId);
+      const supIds = new Set(sups.map(s => s.id));
+      return state.users.filter(u => u.role === "rep" && supIds.has(u.supervisorId));
     }
 
     function getVisibleReportsForUser(user) {
@@ -316,7 +349,7 @@
         return state.reports.filter(r => repIds.has(r.repId) || repCodes.has(r.repCode));
       }
       if (user.role === "manager") {
-        const reps = getTeamRepsForUser(user);
+        const reps = getTeamRepsForManager(user.id);
         const repIds = new Set(reps.map(r => r.id));
         const repCodes = new Set(reps.map(r => r.code));
         return state.reports.filter(r => repIds.has(r.repId) || repCodes.has(r.repCode));
@@ -327,19 +360,23 @@
     function getVisibleAlertsForUser(user) {
       if (!user || user.role === "admin") return [];
       if (user.role === "rep") {
-        return state.alerts.filter(a => a.repId === user.id || a.repCode === user.code);
+        return state.alerts.filter(a => a.targetType === "rep" && (a.repId === user.id || a.repCode === user.code));
       }
       if (user.role === "supervisor") {
         const reps = getTeamRepsForSupervisor(user.id);
         const repIds = new Set(reps.map(r => r.id));
-        return state.alerts.filter(a => a.senderId === user.id || repIds.has(a.repId));
+        return state.alerts.filter(
+          a => (a.targetType === "supervisor" && a.supervisorId === user.id) ||
+               (a.senderId === user.id) ||
+               repIds.has(a.repId)
+        );
       }
       if (user.role === "manager") {
         const sups = getSubordinateSupervisors(user.id);
-        const supIds = new Set([user.id, ...sups.map(s => s.id)]);
-        const reps = getTeamRepsForUser(user);
-        const repIds = new Set(reps.map(r => r.id));
-        return state.alerts.filter(a => supIds.has(a.senderId) || repIds.has(a.repId));
+        const supIds = new Set(sups.map(s => s.id));
+        return state.alerts.filter(
+          a => a.senderId === user.id || (a.targetType === "supervisor" && supIds.has(a.supervisorId))
+        );
       }
       return [];
     }
@@ -356,8 +393,8 @@
       }
       if (user.role === "manager") {
         const sups = getSubordinateSupervisors(user.id);
-        const supIds = new Set([user.id, ...sups.map(s => s.id)]);
-        const reps = getTeamRepsForUser(user);
+        const supIds = new Set(sups.map(s => s.id));
+        const reps = getTeamRepsForManager(user.id);
         const repIds = new Set(reps.map(r => r.id));
         return state.feedbacks.filter(f => supIds.has(f.supervisorId) || repIds.has(f.repId));
       }
@@ -451,6 +488,7 @@
     }
 
     function logoutUser(msg = "") {
+      stopCameraStream();
       state.currentUser = null;
       state.activeTab = "";
       localStorage.removeItem(STORAGE_KEYS.session);
@@ -458,7 +496,7 @@
       render();
     }
 
-    // دوال الإدارة (الأدمن فقط: اعتمادات، أدوار، كلمات سر، نقل تبعية - بدون تقارير أو فيدباك)
+    // دوال الأدمن فقط (اعتمادات، أدوار، كلمات سر، نقل تبعية - بدون تقارير أو فيدباك)
     async function approveAccount(userId) {
       const target = state.users.find(u => u.id === userId);
       if (!target) return;
@@ -523,7 +561,7 @@
       render();
     }
 
-    // معالجة الصور
+    // معالجة الصور والكاميرا المباشرة
     function handlePhotoUpload(targetFormKey, files) {
       if (!files || !files.length) return;
       const readers = Array.from(files).map(file => new Promise((resolve) => {
@@ -542,29 +580,110 @@
       render();
     }
 
-    // بناء نص رسالة الواتساب للمندوب
+    async function openCameraModal(targetFormKey) {
+      state.cameraModal = {
+        open: true,
+        targetFormKey,
+        stream: null,
+        error: ""
+      };
+      render();
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          state.cameraModal.error = "المتصفح أو الجهاز لا يدعم فتح الكاميرا مباشرة. يمكنك استخدام اختيار الملف/الكاميرا.";
+          render();
+          return;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        state.cameraModal.stream = stream;
+        render();
+        const videoEl = document.getElementById("liveCameraVideo");
+        if (videoEl) {
+          videoEl.srcObject = stream;
+          await videoEl.play().catch(() => {});
+        }
+      } catch (err) {
+        state.cameraModal.error = "تعذر الوصول للكاميرا مباشرة. تأكد من منح صلاحية الكاميرا للمتصفح.";
+        render();
+      }
+    }
+
+    function capturePhotoFromCamera() {
+      const videoEl = document.getElementById("liveCameraVideo");
+      if (!videoEl) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = videoEl.videoWidth || 1280;
+      canvas.height = videoEl.videoHeight || 720;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      const targetKey = state.cameraModal.targetFormKey || "auditForm";
+      state[targetKey].photos = [
+        ...(state[targetKey].photos || []),
+        { name: `camera_${Date.now()}.jpg`, dataUrl }
+      ];
+      stopCameraStream();
+      render();
+    }
+
+    function stopCameraStream() {
+      if (state.cameraModal && state.cameraModal.stream) {
+        state.cameraModal.stream.getTracks().forEach(t => t.stop());
+      }
+      state.cameraModal = {
+        open: false,
+        targetFormKey: "auditForm",
+        stream: null,
+        error: ""
+      };
+    }
+
+    // بناء رسائل الواتساب المنسقة (فصل بيانات الموظف عن بيانات العميل وعن بيانات الجهاز)
     function buildClosureWhatsAppText(rep, f) {
       const photoCount = (f.photos || []).length;
-      return [
+      const lines = [
         "🟡 فوري لصيانة الماكينات | تقرير إغلاق طلب الصيانة",
         "==================================",
-        `🛠️ اسم موظف الصيانة: ${rep.name}`,
-        `🆔 الرقم الوظيفي (HR ID): ${rep.code}`,
+        "👤 بيانات الموظف:",
+        `• اسم الموظف بالكامل: ${rep.name}`,
+        `• الرقم الوظيفي (HR ID): ${rep.code}`,
         "----------------------------------",
-        `🏦 رقم حساب التاجر: ${f.merchantAccount}`,
-        `🔢 رقم سيريال الجهاز: ${f.serialNumber}`,
-        `📞 رقم تليفون التاجر: ${f.merchantPhone}`,
-        `📱 نوع موديل الجهاز: ${f.deviceModel}`,
-        `📁 نوع قسم الجهاز: ${f.departmentType}`,
-        `📋 نوع الشيت: ${f.sheetType}`,
-        `🔄 حالة الربليس: ${f.replaceStatus}`,
-        `🔄 سيريال ماكينة الربليس: ${f.replaceSerial || "لا يوجد"}`,
-        `✅ حالة الماكينة بعد الصيانة: ${f.postMaintenanceStatus}`,
-        `⚠️ نوع الزيارة أو العطل: ${f.visitOrIssueType}`,
-        `📝 الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
-        `📷 إرفاق الصور: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
+        "🏪 بيانات العميل:",
+        `• رقم حساب التاجر: ${f.merchantAccount}`,
+        `• رقم تليفون التاجر: ${f.merchantPhone}`
+      ];
+
+      if (f.replaceStatus === "العميل لديه جهاز اخر" && f.otherMerchantAccount.trim()) {
+        lines.push(`• رقم الحساب الآخر للعميل: ${f.otherMerchantAccount.trim()}`);
+      }
+
+      lines.push(
+        "----------------------------------",
+        "🖨️ بيانات الجهاز والصيانة:",
+        `• رقم سيريال الجهاز: ${f.serialNumber}`,
+        `• نوع موديل الجهاز: ${f.deviceModel}`,
+        `• نوع قسم الجهاز: ${f.departmentType}`,
+        `• نوع الشيت: ${f.sheetType}`,
+        `• حالة الربليس: ${f.replaceStatus}`
+      );
+
+      if (f.replaceStatus === "تم ربليس الجهاز" && f.replaceSerial.trim()) {
+        lines.push(`• رقم سيريال جهاز الربليس: ${f.replaceSerial.trim()}`);
+      }
+
+      lines.push(
+        `• حالة الجهاز بعد الصيانة: ${f.postMaintenanceStatus}`,
+        `• نوع الزيارة أو العطل: ${f.visitOrIssueType}`,
+        `• الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
+        `• إرفاق الصور: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
         "=================================="
-      ].join("\n");
+      );
+
+      return lines.join("\n");
     }
 
     function buildAuditWhatsAppText(rep, f) {
@@ -572,16 +691,20 @@
       return [
         "🔵 فوري لصيانة الماكينات | تقرير أوديت",
         "==================================",
-        `🛠️ اسم موظف الصيانة: ${rep.name}`,
-        `🆔 الرقم الوظيفي (HR ID): ${rep.code}`,
+        "👤 بيانات الموظف:",
+        `• اسم الموظف بالكامل: ${rep.name}`,
+        `• الرقم الوظيفي (HR ID): ${rep.code}`,
         "----------------------------------",
-        `🏦 رقم حساب التاجر: ${f.merchantAccount}`,
-        `📞 رقم هاتف التاجر: ${f.merchantPhone}`,
-        `🔢 سريال الجهاز: ${f.serialNumber}`,
-        `📋 نوع الشيت: ${f.sheetType}`,
-        `📱 نوع الجهاز: ${f.deviceType}`,
-        `📝 الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
-        `📷 إرفاق الصور: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
+        "🏪 بيانات العميل:",
+        `• رقم حساب التاجر: ${f.merchantAccount}`,
+        `• رقم هاتف التاجر: ${f.merchantPhone}`,
+        "----------------------------------",
+        "🖨️ بيانات الجهاز:",
+        `• سريال الجهاز: ${f.serialNumber}`,
+        `• نوع الشيت: ${f.sheetType}`,
+        `• نوع الجهاز: ${f.deviceType}`,
+        `• الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
+        `• إرفاق الصور: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
         "=================================="
       ].join("\n");
     }
@@ -623,6 +746,7 @@
           sheetType: f.sheetType,
           replaceStatus: f.replaceStatus,
           replaceSerial: f.replaceSerial.trim(),
+          otherMerchantAccount: f.otherMerchantAccount.trim(),
           postMaintenanceStatus: f.postMaintenanceStatus,
           visitOrIssueType: f.visitOrIssueType,
           notes: f.notes.trim(),
@@ -637,12 +761,13 @@
           merchantAccount: "",
           serialNumber: "",
           merchantPhone: "",
-          deviceModel: "Pax A930",
+          deviceModel: "PAX A930",
           departmentType: "تأمين ريتيل",
           sheetType: "same day",
           replaceStatus: "تم ربليس الجهاز",
           replaceSerial: "",
-          postMaintenanceStatus: "سفر الجهاز",
+          otherMerchantAccount: "",
+          postMaintenanceStatus: "تم سفر الجهاز",
           visitOrIssueType: "سوكت",
           notes: "",
           photos: []
@@ -696,13 +821,13 @@
       }
     }
 
-    // إرسال تنبيه للمندوب عن جهاز متأخر أو لم تُعمل له زيارة (رقم الحساب + رقم تليفون التاجر)
-    async function handleSendAlertSubmit(e) {
+    // إرسال تنبيه للمندوب من المشرف
+    async function handleSupervisorAlertSubmit(e) {
       e.preventDefault();
-      const sender = state.currentUser;
-      if (!sender || (sender.role !== "supervisor" && sender.role !== "manager")) return;
+      const sup = state.currentUser;
+      if (!sup || sup.role !== "supervisor") return;
 
-      const teamReps = getTeamRepsForUser(sender);
+      const teamReps = getTeamRepsForSupervisor(sup.id);
       const targetRep = teamReps.find(r => r.id === state.alertForm.repId) || teamReps[0];
       if (!targetRep) {
         alert("لا يوجد مندوبون مرتبطون بحسابك حالياً.");
@@ -718,9 +843,10 @@
 
       const alertItem = {
         id: "alrt_" + Date.now(),
-        senderId: sender.id,
-        senderName: sender.name,
-        senderRole: sender.role,
+        targetType: "rep",
+        senderId: sup.id,
+        senderName: sup.name,
+        senderRole: sup.role,
         repId: targetRep.id,
         repName: targetRep.name,
         repCode: targetRep.code,
@@ -739,9 +865,8 @@
         "----------------------------------",
         `المندوب: ${targetRep.name} (${targetRep.code})`,
         `رقم الحساب: ${acc}`,
-        `رقم تليفون التاجر: ${phone}`,
-        alertItem.notes ? `ملاحظات: ${alertItem.notes}` : ""
-      ].filter(Boolean).join("\n");
+        `رقم تليفون التاجر: ${phone}`
+      ].join("\n");
 
       state.alertForm.merchantAccount = "";
       state.alertForm.merchantPhone = "";
@@ -751,7 +876,61 @@
       render();
     }
 
-    // إرسال الفيدباك من المندوب للمشرف
+    // إرسال تنبيه للمشرف التابع من مدير المنطقة (تعامل مدير المنطقة مع المشرفين وليس المناديب)
+    async function handleManagerAlertSubmit(e) {
+      e.preventDefault();
+      const mgr = state.currentUser;
+      if (!mgr || mgr.role !== "manager") return;
+
+      const sups = getSubordinateSupervisors(mgr.id);
+      const targetSup = sups.find(s => s.id === state.managerAlertForm.supervisorId) || sups[0];
+      if (!targetSup) {
+        alert("لا يوجد مشرفون تابعون لمنطقتك حالياً.");
+        return;
+      }
+
+      const acc = (state.managerAlertForm.merchantAccount || "").trim();
+      const phone = (state.managerAlertForm.merchantPhone || "").trim();
+      if (!acc || !phone) {
+        alert("يرجى إدخال رقم الحساب ورقم تليفون التاجر.");
+        return;
+      }
+
+      const alertItem = {
+        id: "alrt_" + Date.now(),
+        targetType: "supervisor",
+        senderId: mgr.id,
+        senderName: mgr.name,
+        senderRole: mgr.role,
+        supervisorId: targetSup.id,
+        supervisorName: targetSup.name,
+        supervisorCode: targetSup.code,
+        merchantAccount: acc,
+        merchantPhone: phone,
+        notes: (state.managerAlertForm.notes || "").trim(),
+        dateStr: new Date().toLocaleDateString("ar-EG"),
+        createdAt: Date.now()
+      };
+
+      state.alerts = [alertItem, ...state.alerts];
+      await cloudSave("missed_visits", alertItem.id, alertItem);
+
+      const waMsg = [
+        "⚠️ تنبيه متابعة للمشرف | جهاز متأخر / لم يتم زيارته",
+        "----------------------------------",
+        `المشرف: ${targetSup.name} (${targetSup.code})`,
+        `رقم الحساب: ${acc}`,
+        `رقم تليفون التاجر: ${phone}`
+      ].join("\n");
+
+      state.managerAlertForm.merchantAccount = "";
+      state.managerAlertForm.merchantPhone = "";
+      state.managerAlertForm.notes = "";
+
+      openWhatsAppWithText(waMsg);
+      render();
+    }
+
     function handleFeedbackSubmit(e) {
       e.preventDefault();
       const rep = state.currentUser;
@@ -795,7 +974,7 @@
       const exportData = rows.map(r => ({
         "التاريخ": r.dateStr || "",
         "نوع التقرير": r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "تقرير إغلاق طلب الصيانة"),
-        "اسم المندوب": r.repName || "",
+        "اسم الموظف": r.repName || "",
         "الرقم الوظيفي": r.repCode || "",
         "رقم حساب التاجر": r.merchantAccount || "",
         "رقم تليفون التاجر": r.merchantPhone || "",
@@ -805,7 +984,8 @@
         "موديل الجهاز": r.deviceModel || "",
         "حالة الربليس": r.replaceStatus || "",
         "سيريال الربليس": r.replaceSerial || "",
-        "حالة الماكينة بعد الصيانة": r.postMaintenanceStatus || "",
+        "رقم الحساب الآخر للعميل": r.otherMerchantAccount || "",
+        "حالة الجهاز بعد الصيانة": r.postMaintenanceStatus || "",
         "نوع الزيارة أو العطل": r.visitOrIssueType || "",
         "الملاحظات": r.notes || "",
         "عدد الصور": r.photoCount || 0
@@ -825,6 +1005,38 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function renderCameraModal() {
+      if (!state.cameraModal || !state.cameraModal.open) return "";
+      return `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base text-slate-900">التقاط صورة بالكاميرا مباشرة</h3>
+              <button type="button" onclick="stopCameraStream(); render();"
+                class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">×</button>
+            </div>
+            ${state.cameraModal.error ? `
+              <div class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">${escapeHtml(state.cameraModal.error)}</div>
+            ` : `
+              <div class="rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center">
+                <video id="liveCameraVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+              </div>
+              <div class="flex gap-3">
+                <button type="button" onclick="capturePhotoFromCamera()"
+                  class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">
+                  📸 التقاط وإضافة الصورة
+                </button>
+                <button type="button" onclick="stopCameraStream(); render();"
+                  class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">
+                  إلغاء
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
     }
 
     function renderAuthScreen() {
@@ -909,7 +1121,6 @@
       `;
     }
 
-    // واجهة الأدمن: اعتماد الحسابات، تحديد الأدوار، تعديل كلمة السر، نقل التبعية فقط (بدون تقارير أو فيدباك)
     function renderAdminPanel() {
       const allUsers = state.users.filter(u => u.id !== MASTER_ADMIN.id);
       const q = (state.adminSearch || "").trim().toLowerCase();
@@ -1051,13 +1262,14 @@
       `;
     }
 
-    // واجهة المندوب: تقرير إغلاق طلب الصيانة (كما في الصورة) أو تقرير الأوديت + الفيدباك
     function renderRepPanel() {
       const rep = state.currentUser;
       const isAudit = state.reportType === "audit";
       const mySupervisors = state.users.filter(u => u.role === "supervisor");
       const myAlerts = getVisibleAlertsForUser(rep);
       const myFeedbacks = getVisibleFeedbacksForUser(rep);
+      const cf = state.closureForm;
+      const af = state.auditForm;
 
       return `
         <div class="space-y-6">
@@ -1069,7 +1281,6 @@
                   <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm space-y-1">
                     <div class="font-bold text-slate-900">رقم الحساب: <span class="text-blue-800">${escapeHtml(a.merchantAccount)}</span></div>
                     <div class="text-slate-700">رقم تليفون التاجر: <span class="font-bold">${escapeHtml(a.merchantPhone)}</span></div>
-                    ${a.notes ? `<div class="text-xs text-slate-600">ملاحظة: ${escapeHtml(a.notes)}</div>` : ""}
                     <div class="text-[11px] text-slate-500">من: ${escapeHtml(a.senderName)} • ${escapeHtml(a.dateStr)}</div>
                   </div>
                 `).join("")}
@@ -1081,16 +1292,17 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
                 <h2 class="text-xl font-extrabold text-slate-900">نموذج تقرير المندوب</h2>
-                <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير وأكمل البيانات ثم أرسل عبر واتساب مع حفظ السجل</p>
+                <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير وأكمل البيانات ثم أرسل عبر واتساب مع إرفاق الصور</p>
               </div>
-              <div class="flex gap-2 bg-slate-100 p-1 rounded-xl">
+              <!-- زران مستقلان: زر تقرير إغلاق طلب الصيانة وزر تقرير الأوديت -->
+              <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="state.reportType='closure'; render();"
-                  class="px-4 py-2 rounded-lg text-xs font-extrabold transition ${!isAudit ? 'bg-blue-700 text-white shadow' : 'text-slate-700'}">
-                  إغلاق طلب الصيانة
+                  class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${!isAudit ? 'bg-blue-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                  تقرير إغلاق طلب الصيانة
                 </button>
                 <button type="button" onclick="state.reportType='audit'; render();"
-                  class="px-4 py-2 rounded-lg text-xs font-extrabold transition ${isAudit ? 'bg-indigo-700 text-white shadow' : 'text-slate-700'}">
-                  تقرير أوديت
+                  class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${isAudit ? 'bg-indigo-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                  تقرير الأوديت
                 </button>
               </div>
             </div>
@@ -1099,103 +1311,129 @@
               ${!isAudit ? `
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم موظف الصيانة</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف بالكامل (تلقائي)</label>
                     <input type="text" readonly value="${escapeHtml(rep.name)}"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" />
                   </div>
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الوظيفي (HR ID)</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الرقم الوظيفي HR ID (تلقائي)</label>
                     <input type="text" readonly value="${escapeHtml(rep.code)}"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
-                    <input type="text" required value="${escapeHtml(state.closureForm.merchantAccount)}"
+                    <input type="text" required value="${escapeHtml(cf.merchantAccount)}"
                       oninput="state.closureForm.merchantAccount = this.value"
                       placeholder="أدخل رقم حساب التاجر"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">رقم سيريال الجهاز *</label>
-                    <input type="text" required value="${escapeHtml(state.closureForm.serialNumber)}"
+                    <input type="text" required value="${escapeHtml(cf.serialNumber)}"
                       oninput="state.closureForm.serialNumber = this.value"
                       placeholder="أدخل رقم سيريال الجهاز"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
-                    <input type="text" required value="${escapeHtml(state.closureForm.merchantPhone)}"
+                    <input type="text" required value="${escapeHtml(cf.merchantPhone)}"
                       oninput="state.closureForm.merchantPhone = this.value"
                       placeholder="01xxxxxxxxx"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">نوع موديل الجهاز</label>
-                    <input type="text" value="${escapeHtml(state.closureForm.deviceModel)}"
-                      oninput="state.closureForm.deviceModel = this.value"
-                      placeholder="Pax A930"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                    <select onchange="state.closureForm.deviceModel = this.value"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      ${DEVICE_MODELS.map(m => `<option value="${m}" ${cf.deviceModel === m ? "selected" : ""}>${m}</option>`).join("")}
+                    </select>
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">نوع قسم الجهاز</label>
                     <select onchange="state.closureForm.departmentType = this.value"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${state.closureForm.departmentType === dt ? "selected" : ""}>${dt}</option>`).join("")}
+                      ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${cf.departmentType === dt ? "selected" : ""}>${dt}</option>`).join("")}
                     </select>
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت</label>
                     <select onchange="state.closureForm.sheetType = this.value"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${SHEET_TYPES.map(st => `<option value="${st}" ${state.closureForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
+                      ${SHEET_TYPES.map(st => `<option value="${st}" ${cf.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">حالة الربليس</label>
+                    <select onchange="state.closureForm.replaceStatus = this.value; render();"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      ${REPLACE_STATUSES.map(rs => `<option value="${rs}" ${cf.replaceStatus === rs ? "selected" : ""}>${rs}</option>`).join("")}
+                    </select>
+                  </div>
+
+                  ${cf.replaceStatus === "تم ربليس الجهاز" ? `
+                    <div>
+                      <label class="block text-xs font-bold text-blue-800 mb-1">رقم سريال جهاز الربليس *</label>
+                      <input type="text" value="${escapeHtml(cf.replaceSerial)}"
+                        oninput="state.closureForm.replaceSerial = this.value"
+                        placeholder="أدخل رقم سيريال جهاز الربليس"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                    </div>
+                  ` : cf.replaceStatus === "العميل لديه جهاز اخر" ? `
+                    <div>
+                      <label class="block text-xs font-bold text-blue-800 mb-1">رقم الحساب الآخر للعميل *</label>
+                      <input type="text" value="${escapeHtml(cf.otherMerchantAccount)}"
+                        oninput="state.closureForm.otherMerchantAccount = this.value"
+                        placeholder="أدخل رقم الحساب الآخر للعميل"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                    </div>
+                  ` : `
+                    <div>
+                      <label class="block text-xs font-bold text-slate-500 mb-1">تفاصيل الربليس</label>
+                      <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
+                        ${escapeHtml(cf.replaceStatus)}
+                      </div>
+                    </div>
+                  `}
+
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">حالة الجهاز بعد الصيانة</label>
+                    <select onchange="state.closureForm.postMaintenanceStatus = this.value"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      ${POST_MAINTENANCE_STATUSES.map(ps => `<option value="${ps}" ${cf.postMaintenanceStatus === ps ? "selected" : ""}>${ps}</option>`).join("")}
                     </select>
                   </div>
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">حالة الربليس</label>
-                    <input type="text" value="${escapeHtml(state.closureForm.replaceStatus)}"
-                      oninput="state.closureForm.replaceStatus = this.value"
-                      placeholder="تم ربليس الجهاز"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">سيريال ماكينة الربليس</label>
-                    <input type="text" value="${escapeHtml(state.closureForm.replaceSerial)}"
-                      oninput="state.closureForm.replaceSerial = this.value"
-                      placeholder="أدخل سيريال الربليس إن وجد"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">حالة الماكينة بعد الصيانة</label>
-                    <input type="text" value="${escapeHtml(state.closureForm.postMaintenanceStatus)}"
-                      oninput="state.closureForm.postMaintenanceStatus = this.value"
-                      placeholder="سفر الجهاز"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
-                  </div>
-                  <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">نوع الزيارة أو العطل</label>
-                    <input type="text" value="${escapeHtml(state.closureForm.visitOrIssueType)}"
-                      oninput="state.closureForm.visitOrIssueType = this.value"
-                      placeholder="سوكت / شاشة / بطارية..."
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                    <select onchange="state.closureForm.visitOrIssueType = this.value"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      ${VISIT_OR_ISSUE_TYPES.map(vt => `<option value="${vt}" ${cf.visitOrIssueType === vt ? "selected" : ""}>${vt}</option>`).join("")}
+                    </select>
                   </div>
                 </div>
 
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">الملاحظات</label>
-                  <textarea rows="2" value="${escapeHtml(state.closureForm.notes)}"
+                  <textarea rows="2" value="${escapeHtml(cf.notes)}"
                     oninput="state.closureForm.notes = this.value"
                     placeholder="أدخل ملاحظات التقرير أو اتركها فارغة..."
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600">${escapeHtml(state.closureForm.notes)}</textarea>
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600">${escapeHtml(cf.notes)}</textarea>
                 </div>
 
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">إرفاق الصور</label>
-                  <input type="file" accept="image/*" multiple
-                    onchange="handlePhotoUpload('closureForm', this.files)"
-                    class="block w-full text-xs text-slate-600 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-blue-50 file:text-blue-700 file:font-bold hover:file:bg-blue-100" />
-                  ${(state.closureForm.photos || []).length > 0 ? `
-                    <div class="flex flex-wrap gap-2 mt-3">
-                      ${state.closureForm.photos.map((p, idx) => `
+                <div class="space-y-2">
+                  <label class="block text-xs font-bold text-slate-700">تصوير / إرفاق صورة (إغلاق الطلب أو الجهاز أو الريسيبت)</label>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="openCameraModal('closureForm')"
+                      class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">
+                      📷 تصوير بالكاميرا مباشرة
+                    </button>
+                    <input type="file" accept="image/*" capture="environment" multiple
+                      onchange="handlePhotoUpload('closureForm', this.files)"
+                      class="text-xs text-slate-600 file:ml-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold hover:file:bg-slate-200" />
+                  </div>
+                  ${(cf.photos || []).length > 0 ? `
+                    <div class="flex flex-wrap gap-2 mt-2">
+                      ${cf.photos.map((p, idx) => `
                         <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
                           <img src="${p.dataUrl}" class="w-full h-full object-cover" />
                           <button type="button" onclick="removePhoto('closureForm', ${idx})"
@@ -1209,21 +1447,21 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
-                    <input type="text" required value="${escapeHtml(state.auditForm.merchantAccount)}"
+                    <input type="text" required value="${escapeHtml(af.merchantAccount)}"
                       oninput="state.auditForm.merchantAccount = this.value"
                       placeholder="أدخل رقم حساب التاجر"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف التاجر *</label>
-                    <input type="text" required value="${escapeHtml(state.auditForm.merchantPhone)}"
+                    <input type="text" required value="${escapeHtml(af.merchantPhone)}"
                       oninput="state.auditForm.merchantPhone = this.value"
                       placeholder="01xxxxxxxxx"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">سريال الجهاز *</label>
-                    <input type="text" required value="${escapeHtml(state.auditForm.serialNumber)}"
+                    <input type="text" required value="${escapeHtml(af.serialNumber)}"
                       oninput="state.auditForm.serialNumber = this.value"
                       placeholder="أدخل سريال الجهاز"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
@@ -1232,34 +1470,40 @@
                     <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت</label>
                     <select onchange="state.auditForm.sheetType = this.value"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${SHEET_TYPES.map(st => `<option value="${st}" ${state.auditForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
+                      ${SHEET_TYPES.map(st => `<option value="${st}" ${af.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
                     </select>
                   </div>
                   <div class="md:col-span-2">
                     <label class="block text-xs font-bold text-slate-700 mb-1">نوع الجهاز</label>
                     <select onchange="state.auditForm.deviceType = this.value"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${state.auditForm.deviceType === dt ? "selected" : ""}>${dt}</option>`).join("")}
+                      ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${af.deviceType === dt ? "selected" : ""}>${dt}</option>`).join("")}
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات الأوديت</label>
-                  <textarea rows="2" value="${escapeHtml(state.auditForm.notes)}"
+                  <textarea rows="2" value="${escapeHtml(af.notes)}"
                     oninput="state.auditForm.notes = this.value"
                     placeholder="أي ملاحظات إضافية..."
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600">${escapeHtml(state.auditForm.notes)}</textarea>
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600">${escapeHtml(af.notes)}</textarea>
                 </div>
 
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">إضافة الصور</label>
-                  <input type="file" accept="image/*" multiple
-                    onchange="handlePhotoUpload('auditForm', this.files)"
-                    class="block w-full text-xs text-slate-600 file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold hover:file:bg-indigo-100" />
-                  ${(state.auditForm.photos || []).length > 0 ? `
-                    <div class="flex flex-wrap gap-2 mt-3">
-                      ${state.auditForm.photos.map((p, idx) => `
+                <div class="space-y-2">
+                  <label class="block text-xs font-bold text-slate-700">إضافة الصور</label>
+                  <div class="flex flex-wrap gap-2 items-center">
+                    <button type="button" onclick="openCameraModal('auditForm')"
+                      class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold">
+                      📷 إضافة صورة بالكاميرا مباشرة
+                    </button>
+                    <input type="file" accept="image/*" multiple
+                      onchange="handlePhotoUpload('auditForm', this.files)"
+                      class="text-xs text-slate-600 file:ml-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold hover:file:bg-slate-200" />
+                  </div>
+                  ${(af.photos || []).length > 0 ? `
+                    <div class="flex flex-wrap gap-2 mt-2">
+                      ${af.photos.map((p, idx) => `
                         <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
                           <img src="${p.dataUrl}" class="w-full h-full object-cover" />
                           <button type="button" onclick="removePhoto('auditForm', ${idx})"
@@ -1326,17 +1570,12 @@
       `;
     }
 
-    // واجهة المشرف ومدير المنطقة:
-    // المشرف يرى تقارير مناديبه فقط، مدير المنطقة يرى كل المشرفين التابعين له وتقارير فرقهم
-    // إمكانية تحديد المندوب وإرسال رقم الحساب ورقم تليفون التاجر + خانة الفيدباك
-    function renderSupervisorOrManagerPanel() {
-      const user = state.currentUser;
-      const isManager = user.role === "manager";
-      const teamReps = getTeamRepsForUser(user);
-      const subordinateSups = isManager ? getSubordinateSupervisors(user.id) : [];
-      const visibleReports = getVisibleReportsForUser(user);
-      const visibleAlerts = getVisibleAlertsForUser(user);
-      const visibleFeedbacks = getVisibleFeedbacksForUser(user);
+    function renderSupervisorPanel() {
+      const sup = state.currentUser;
+      const teamReps = getTeamRepsForSupervisor(sup.id);
+      const visibleReports = getVisibleReportsForUser(sup);
+      const visibleAlerts = getVisibleAlertsForUser(sup);
+      const visibleFeedbacks = getVisibleFeedbacksForUser(sup);
 
       const q = (state.searchQuery || "").trim().toLowerCase();
       const filteredReports = visibleReports.filter(r => {
@@ -1369,39 +1608,17 @@
               <div class="text-2xl font-extrabold text-emerald-700 mt-1">${filteredReports.filter(r => r.type !== "audit").length}</div>
             </div>
             <div class="glass-card p-4">
-              <div class="text-xs text-slate-500 font-bold">${isManager ? "المشرفون التابعون" : "المناديب التابعون"}</div>
-              <div class="text-2xl font-extrabold text-slate-900 mt-1">${isManager ? subordinateSups.length : teamReps.length}</div>
+              <div class="text-xs text-slate-500 font-bold">المناديب التابعون</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">${teamReps.length}</div>
             </div>
           </div>
 
-          ${isManager ? `
-            <div class="glass-card p-5 space-y-3">
-              <h3 class="text-base font-extrabold text-slate-900">المشرفون التابعون لمنطقتك (${subordinateSups.length})</h3>
-              ${subordinateSups.length === 0 ? `
-                <p class="text-xs text-slate-500">لم يتم ربط مشرفين بهذا المدير بعد من لوحة الأدمن.</p>
-              ` : `
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  ${subordinateSups.map(sup => {
-                    const supReps = getTeamRepsForSupervisor(sup.id);
-                    return `
-                      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(sup.name)} <span class="text-xs text-slate-500">(${escapeHtml(sup.code)})</span></div>
-                        <div class="text-xs text-blue-700 font-bold mt-1">عدد المناديب: ${supReps.length}</div>
-                      </div>
-                    `;
-                  }).join("")}
-                </div>
-              `}
-            </div>
-          ` : ""}
-
-          <!-- إرسال تنبيه جهاز متأخر أو لم تُعمل له زيارة -->
           <div class="glass-card p-6 space-y-4">
             <div>
               <h3 class="text-lg font-extrabold text-slate-900">إرسال جهاز متأخر / لم يتم زيارته للمندوب</h3>
               <p class="text-xs text-slate-500">حدد المندوب وأدخل رقم الحساب ورقم تليفون التاجر</p>
             </div>
-            <form onsubmit="handleSendAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <form onsubmit="handleSupervisorAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">تحديد المندوب *</label>
                 <select onchange="state.alertForm.repId = this.value"
@@ -1422,7 +1639,7 @@
                 <input type="text" required value="${escapeHtml(state.alertForm.merchantPhone)}"
                   oninput="state.alertForm.merchantPhone = this.value"
                   placeholder="01xxxxxxxxx"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
                 <button type="submit"
@@ -1434,12 +1651,12 @@
 
             ${visibleAlerts.length > 0 ? `
               <div class="pt-3 border-t border-slate-100 space-y-2">
-                <div class="text-xs font-bold text-slate-600">سجل التنبيهات المرسلة (${visibleAlerts.length})</div>
+                <div class="text-xs font-bold text-slate-600">سجل التنبيهات (${visibleAlerts.length})</div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   ${visibleAlerts.map(a => `
                     <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
                       <div>
-                        <div class="font-bold text-slate-900">المندوب: ${escapeHtml(a.repName)} (${escapeHtml(a.repCode)})</div>
+                        <div class="font-bold text-slate-900">${a.targetType === "supervisor" ? "تنبيه من مدير المنطقة" : "المندوب: " + escapeHtml(a.repName || "") + " (" + escapeHtml(a.repCode || "") + ")"}</div>
                         <div class="text-slate-700 mt-0.5">حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
                       </div>
                       <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr)}</span>
@@ -1450,7 +1667,6 @@
             ` : ""}
           </div>
 
-          <!-- خانة الفيدباك الواردة من المناديب -->
           <div class="glass-card p-6 space-y-3">
             <h3 class="text-lg font-extrabold text-slate-900">الفيدباك الوارد من المناديب (${visibleFeedbacks.length})</h3>
             ${visibleFeedbacks.length === 0 ? `
@@ -1471,12 +1687,11 @@
             `}
           </div>
 
-          <!-- تقارير المناديب وتصدير الإكسيل -->
           <div class="glass-card p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-lg font-extrabold text-slate-900">تقارير المناديب</h3>
-                <p class="text-xs text-slate-500">يعرض فقط التقارير التابعة لفريقك</p>
+                <p class="text-xs text-slate-500">يعرض فقط تقارير المناديب التابعين لك</p>
               </div>
               <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
                 class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
@@ -1547,10 +1762,235 @@
       `;
     }
 
+    // مدير المنطقة: يتعامل مباشرة مع المشرفين التابعين له (لا يتعامل مباشرة مع المناديب)
+    function renderManagerPanel() {
+      const mgr = state.currentUser;
+      const subordinateSups = getSubordinateSupervisors(mgr.id);
+      const visibleReports = getVisibleReportsForUser(mgr);
+      const visibleAlerts = getVisibleAlertsForUser(mgr);
+      const visibleFeedbacks = getVisibleFeedbacksForUser(mgr);
+
+      const q = (state.searchQuery || "").trim().toLowerCase();
+      const filteredReports = visibleReports.filter(r => {
+        const supObj = state.users.find(u => u.id === r.supervisorId);
+        const matchesType = state.filterType === "all" || r.type === state.filterType;
+        const matchesQuery = !q ||
+          (r.merchantAccount || "").toLowerCase().includes(q) ||
+          (r.merchantPhone || "").toLowerCase().includes(q) ||
+          (r.serialNumber || "").toLowerCase().includes(q) ||
+          (supObj && (supObj.name || "").toLowerCase().includes(q));
+        return matchesType && matchesQuery;
+      });
+
+      const selectedSupId = state.managerAlertForm.supervisorId && subordinateSups.some(s => s.id === state.managerAlertForm.supervisorId)
+        ? state.managerAlertForm.supervisorId
+        : (subordinateSups[0] ? subordinateSups[0].id : "");
+
+      return `
+        <div class="space-y-6">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="glass-card p-4">
+              <div class="text-xs text-slate-500 font-bold">التقارير المعروضة</div>
+              <div class="text-2xl font-extrabold text-blue-700 mt-1">${filteredReports.length}</div>
+            </div>
+            <div class="glass-card p-4">
+              <div class="text-xs text-slate-500 font-bold">تقرير أوديت</div>
+              <div class="text-2xl font-extrabold text-indigo-700 mt-1">${filteredReports.filter(r => r.type === "audit").length}</div>
+            </div>
+            <div class="glass-card p-4">
+              <div class="text-xs text-slate-500 font-bold">تقرير إغلاق طلب الصيانة</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${filteredReports.filter(r => r.type !== "audit").length}</div>
+            </div>
+            <div class="glass-card p-4">
+              <div class="text-xs text-slate-500 font-bold">المشرفون التابعون</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">${subordinateSups.length}</div>
+            </div>
+          </div>
+
+          <div class="glass-card p-5 space-y-3">
+            <h3 class="text-base font-extrabold text-slate-900">المشرفون التابعون لمنطقتك (${subordinateSups.length})</h3>
+            ${subordinateSups.length === 0 ? `
+              <p class="text-xs text-slate-500">لم يتم ربط مشرفين بهذا المدير بعد من لوحة الأدمن.</p>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                ${subordinateSups.map(sup => {
+                  const supReps = getTeamRepsForSupervisor(sup.id);
+                  const supRepIds = new Set(supReps.map(r => r.id));
+                  const supReportsCount = visibleReports.filter(rep => supRepIds.has(rep.repId)).length;
+                  return `
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div class="font-extrabold text-slate-900 text-sm">${escapeHtml(sup.name)} <span class="text-xs text-slate-500">(${escapeHtml(sup.code)})</span></div>
+                      <div class="text-xs text-blue-700 font-bold">تقارير الفريق التابع للمشرف: ${supReportsCount}</div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `}
+          </div>
+
+          <!-- إرسال متابعة/تنبيه للمشرف التابع -->
+          <div class="glass-card p-6 space-y-4">
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900">إرسال جهاز متأخر / لم يتم زيارته للمشرف</h3>
+              <p class="text-xs text-slate-500">حدد المشرف التابع وأدخل رقم الحساب ورقم تليفون التاجر</p>
+            </div>
+            <form onsubmit="handleManagerAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">تحديد المشرف *</label>
+                <select onchange="state.managerAlertForm.supervisorId = this.value"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                  ${subordinateSups.length === 0 ? `<option value="">لا يوجد مشرفون تابعون</option>` : ""}
+                  ${subordinateSups.map(s => `<option value="${s.id}" ${selectedSupId === s.id ? "selected" : ""}>${escapeHtml(s.name)} (${escapeHtml(s.code)})</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الحساب *</label>
+                <input type="text" required value="${escapeHtml(state.managerAlertForm.merchantAccount)}"
+                  oninput="state.managerAlertForm.merchantAccount = this.value"
+                  placeholder="رقم حساب التاجر"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
+                <input type="text" required value="${escapeHtml(state.managerAlertForm.merchantPhone)}"
+                  oninput="state.managerAlertForm.merchantPhone = this.value"
+                  placeholder="01xxxxxxxxx"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <div>
+                <button type="submit"
+                  class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold transition">
+                  إرسال للمشرف
+                </button>
+              </div>
+            </form>
+
+            ${visibleAlerts.length > 0 ? `
+              <div class="pt-3 border-t border-slate-100 space-y-2">
+                <div class="text-xs font-bold text-slate-600">سجل التنبيهات المرسلة للمشرفين (${visibleAlerts.length})</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  ${visibleAlerts.map(a => `
+                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
+                      <div>
+                        <div class="font-bold text-slate-900">المشرف: ${escapeHtml(a.supervisorName || "")} (${escapeHtml(a.supervisorCode || "")})</div>
+                        <div class="text-slate-700 mt-0.5">حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
+                      </div>
+                      <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr)}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
+          </div>
+
+          <!-- الفيدباك من فرق المشرفين -->
+          <div class="glass-card p-6 space-y-3">
+            <h3 class="text-lg font-extrabold text-slate-900">الفيدباك الوارد من فرق المشرفين (${visibleFeedbacks.length})</h3>
+            ${visibleFeedbacks.length === 0 ? `
+              <p class="text-xs text-slate-500">لا يوجد فيدباك مسجل حتى الآن.</p>
+            ` : `
+              <div class="space-y-2.5">
+                ${visibleFeedbacks.map(fb => {
+                  const supObj = state.users.find(u => u.id === fb.supervisorId);
+                  return `
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-extrabold text-blue-800">المشرف: ${escapeHtml(supObj ? supObj.name : fb.supervisorName)}</span>
+                        <span class="text-slate-500">${escapeHtml(fb.dateStr)}</span>
+                      </div>
+                      ${fb.merchantAccount ? `<div class="text-xs text-slate-600">رقم الحساب: <strong>${escapeHtml(fb.merchantAccount)}</strong></div>` : ""}
+                      <p class="text-sm text-slate-800">${escapeHtml(fb.message)}</p>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `}
+          </div>
+
+          <!-- تقارير فرق المشرفين -->
+          <div class="glass-card p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-extrabold text-slate-900">تقارير فرق المشرفين</h3>
+                <p class="text-xs text-slate-500">يعرض تقارير الفرق التابعة للمشرفين تحت إدارتك</p>
+              </div>
+              <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
+                class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
+                ⬇ تصدير إكسيل (RTL)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input type="text" value="${escapeHtml(state.searchQuery)}"
+                oninput="state.searchQuery = this.value; render();"
+                placeholder="بحث برقم الحساب، الهاتف، السيريال، أو المشرف..."
+                class="md:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+              <select onchange="state.filterType = this.value; render();"
+                class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                <option value="all" ${state.filterType === "all" ? "selected" : ""}>كل التقارير</option>
+                <option value="closure" ${state.filterType === "closure" ? "selected" : ""}>إغلاق طلب الصيانة</option>
+                <option value="audit" ${state.filterType === "audit" ? "selected" : ""}>تقرير أوديت</option>
+              </select>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-right border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="p-3 font-extrabold">التاريخ</th>
+                    <th class="p-3 font-extrabold">النوع</th>
+                    <th class="p-3 font-extrabold">المشرف التابع</th>
+                    <th class="p-3 font-extrabold">رقم الحساب</th>
+                    <th class="p-3 font-extrabold">رقم التليفون</th>
+                    <th class="p-3 font-extrabold">السيريال</th>
+                    <th class="p-3 font-extrabold">نوع الشيت</th>
+                    <th class="p-3 font-extrabold">نوع الجهاز</th>
+                    <th class="p-3 font-extrabold">واتساب</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filteredReports.length === 0 ? `
+                    <tr><td colspan="9" class="p-6 text-center text-slate-500">لا توجد تقارير مطابقة حالياً.</td></tr>
+                  ` : filteredReports.map(r => {
+                    const supObj = state.users.find(u => u.id === r.supervisorId);
+                    return `
+                      <tr class="border-b border-slate-100 hover:bg-slate-50">
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.dateStr || "")}</td>
+                        <td class="p-3 whitespace-nowrap">
+                          <span class="px-2 py-1 rounded-md font-bold ${r.type === "audit" ? "bg-indigo-100 text-indigo-800" : "bg-emerald-100 text-emerald-800"}">
+                            ${escapeHtml(r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "إغلاق طلب الصيانة"))}
+                          </span>
+                        </td>
+                        <td class="p-3 whitespace-nowrap font-bold">${escapeHtml(supObj ? supObj.name : "مشرف")}</td>
+                        <td class="p-3 whitespace-nowrap font-bold text-blue-800">${escapeHtml(r.merchantAccount || "")}</td>
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.merchantPhone || "")}</td>
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.serialNumber || "")}</td>
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.sheetType || "")}</td>
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""))}</td>
+                        <td class="p-3 whitespace-nowrap">
+                          ${r.whatsappText ? `
+                            <button type="button" onclick='openWhatsAppWithText(${JSON.stringify(r.whatsappText)})'
+                              class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                              إرسال
+                            </button>
+                          ` : "-"}
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderMainLayout() {
       const u = state.currentUser;
       const isAdmin = u.role === "admin";
       const isRep = u.role === "rep";
+      const isManager = u.role === "manager";
 
       return `
         <div class="min-h-screen flex flex-col">
@@ -1578,9 +2018,10 @@
           </header>
 
           <main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
-            ${isAdmin ? renderAdminPanel() : (isRep ? renderRepPanel() : renderSupervisorOrManagerPanel())}
+            ${isAdmin ? renderAdminPanel() : (isRep ? renderRepPanel() : (isManager ? renderManagerPanel() : renderSupervisorPanel()))}
           </main>
         </div>
+        ${renderCameraModal()}
       `;
     }
 
