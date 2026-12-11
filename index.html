@@ -117,13 +117,21 @@
       reportType: "closure",
       showPreview: false,
       supervisorPreviewReportId: null,
+      autoFilledClosureAccount: "",
+      autoFilledAuditAccount: "",
       passwordModal: {
         open: false,
         currentPin: "",
         newPin: "",
         confirmPin: ""
       },
-      lightboxImage: "",
+      lightbox: {
+        open: false,
+        images: [],
+        index: 0,
+        zoom: 1,
+        title: ""
+      },
       closureForm: {
         merchantAccount: "",
         serialNumber: "",
@@ -175,26 +183,26 @@
       }
     };
 
-    function getFawryLogoSvg(sizeClass = "w-14 h-14", showBadge = false) {
+    function getFawryLogoSvg(sizeClass = "w-14 h-14") {
       return `
-        <div class="relative inline-flex items-center justify-center ${sizeClass} rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 shadow-lg border border-amber-200/70 select-none">
-          <svg viewBox="0 0 120 120" class="w-4/5 h-4/5" xmlns="http://www.w3.org/2000/svg" aria-label="لوجو فوري">
+        <div class="relative inline-flex items-center justify-center ${sizeClass} rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 shadow-lg border border-amber-200/80 shrink-0 select-none">
+          <svg viewBox="0 0 120 120" class="w-4/5 h-4/5" xmlns="http://www.w3.org/2000/svg" aria-label="لوجو شركة فوري">
             <circle cx="60" cy="60" r="46" fill="#0f172a" />
             <path d="M68 24L35 66h22l-6 30 33-42H62z" fill="#fbbf24" />
             <circle cx="84" cy="34" r="6" fill="#38bdf8" />
           </svg>
-          ${showBadge ? `<span class="sr-only">فوري</span>` : ""}
         </div>
       `;
     }
 
     function renderCopyrightFooter(darkTheme = false) {
       return `
-        <footer class="w-full py-4 px-4 text-center ${darkTheme ? "text-blue-200/80 border-t border-white/10 mt-6" : "text-slate-500 border-t border-slate-200/80 bg-white/70 mt-auto"}">
-          <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-1.5 text-xs font-bold">
-            <span>نظام صيانة ومتابعة فوري</span>
-            <span class="hidden sm:inline">•</span>
-            <span>حفظ الحقوق</span>
+        <footer class="w-full py-4 px-4 text-center ${darkTheme ? "text-blue-100 border-t border-white/10 mt-6 bg-slate-950/40" : "text-slate-600 border-t border-slate-200 bg-white mt-auto"}">
+          <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-2 text-xs font-extrabold">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full ${darkTheme ? "bg-amber-400/20 text-amber-300" : "bg-amber-100 text-amber-900"}">
+              ⚡ Fawry | فوري
+            </span>
+            <span>جميع الحقوق محفوظة لدي احمد رمضان 24503</span>
           </div>
         </footer>
       `;
@@ -441,6 +449,177 @@
         rep: "مندوب"
       };
       return map[role] || role;
+    }
+
+    function openImageLightbox(images, startIndex = 0, title = "") {
+      const cleanList = Array.isArray(images) ? images.filter(Boolean) : [];
+      if (!cleanList.length) return;
+      state.lightbox = {
+        open: true,
+        images: cleanList,
+        index: Math.max(0, Math.min(startIndex, cleanList.length - 1)),
+        zoom: 1,
+        title: title || ""
+      };
+      render();
+    }
+
+    function stepLightboxIndex(delta) {
+      const len = (state.lightbox.images || []).length;
+      if (!len) return;
+      state.lightbox.index = (state.lightbox.index + delta + len) % len;
+      state.lightbox.zoom = 1;
+      render();
+    }
+
+    function changeLightboxZoom(delta) {
+      const next = Math.min(3, Math.max(0.75, Number((state.lightbox.zoom + delta).toFixed(2))));
+      state.lightbox.zoom = next;
+      render();
+    }
+
+    function findLatestRecordByMerchantAccount(accountStr) {
+      const cleanAcc = (accountStr || "").trim().toLowerCase();
+      if (!cleanAcc) return null;
+
+      const sortedReports = [...state.reports].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const matchedReport = sortedReports.find(r => (r.merchantAccount || "").trim().toLowerCase() === cleanAcc);
+      if (matchedReport) return matchedReport;
+
+      const sortedAlerts = [...state.alerts].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const matchedAlert = sortedAlerts.find(a => (a.merchantAccount || "").trim().toLowerCase() === cleanAcc);
+      if (matchedAlert) {
+        return {
+          merchantPhone: matchedAlert.merchantPhone || "",
+          sheetType: matchedAlert.sheetType || ""
+        };
+      }
+      return null;
+    }
+
+    function handleClosureMerchantAccountInput(value) {
+      state.closureForm.merchantAccount = value;
+      const clean = (value || "").trim();
+      if (!clean) {
+        state.autoFilledClosureAccount = "";
+        return;
+      }
+      if (state.autoFilledClosureAccount === clean) return;
+
+      const match = findLatestRecordByMerchantAccount(clean);
+      if (match) {
+        let didFill = false;
+        if (match.merchantPhone) {
+          state.closureForm.merchantPhone = match.merchantPhone;
+          didFill = true;
+        }
+        if (match.serialNumber) {
+          state.closureForm.serialNumber = match.serialNumber;
+          didFill = true;
+        }
+        if (match.deviceModel && DEVICE_MODELS.includes(match.deviceModel)) {
+          state.closureForm.deviceModel = match.deviceModel;
+          didFill = true;
+        }
+        const deptCandidate = match.departmentType || match.deviceType || "";
+        if (deptCandidate && DEVICE_TYPES.includes(deptCandidate)) {
+          state.closureForm.departmentType = deptCandidate;
+          didFill = true;
+        }
+        if (match.sheetType && SHEET_TYPES.includes(match.sheetType)) {
+          state.closureForm.sheetType = match.sheetType;
+          didFill = true;
+        }
+        if (didFill) {
+          state.autoFilledClosureAccount = clean;
+          render();
+          const inp = document.getElementById("closureMerchantAccountInput");
+          if (inp) {
+            inp.focus();
+            const len = inp.value.length;
+            inp.setSelectionRange(len, len);
+          }
+        }
+      } else if (state.autoFilledClosureAccount) {
+        state.autoFilledClosureAccount = "";
+        render();
+        const inp = document.getElementById("closureMerchantAccountInput");
+        if (inp) {
+          inp.focus();
+          const len = inp.value.length;
+          inp.setSelectionRange(len, len);
+        }
+      }
+    }
+
+    function clearClosureAutoFilledFields() {
+      state.autoFilledClosureAccount = "";
+      state.closureForm.merchantPhone = "";
+      state.closureForm.serialNumber = "";
+      state.closureForm.deviceModel = "PAX A930";
+      state.closureForm.departmentType = "تأمين ريتيل";
+      state.closureForm.sheetType = "same day";
+      render();
+    }
+
+    function handleAuditMerchantAccountInput(value) {
+      state.auditForm.merchantAccount = value;
+      const clean = (value || "").trim();
+      if (!clean) {
+        state.autoFilledAuditAccount = "";
+        return;
+      }
+      if (state.autoFilledAuditAccount === clean) return;
+
+      const match = findLatestRecordByMerchantAccount(clean);
+      if (match) {
+        let didFill = false;
+        if (match.merchantPhone) {
+          state.auditForm.merchantPhone = match.merchantPhone;
+          didFill = true;
+        }
+        if (match.serialNumber) {
+          state.auditForm.serialNumber = match.serialNumber;
+          didFill = true;
+        }
+        const typeCandidate = match.deviceType || match.departmentType || "";
+        if (typeCandidate && DEVICE_TYPES.includes(typeCandidate)) {
+          state.auditForm.deviceType = typeCandidate;
+          didFill = true;
+        }
+        if (match.sheetType && SHEET_TYPES.includes(match.sheetType)) {
+          state.auditForm.sheetType = match.sheetType;
+          didFill = true;
+        }
+        if (didFill) {
+          state.autoFilledAuditAccount = clean;
+          render();
+          const inp = document.getElementById("auditMerchantAccountInput");
+          if (inp) {
+            inp.focus();
+            const len = inp.value.length;
+            inp.setSelectionRange(len, len);
+          }
+        }
+      } else if (state.autoFilledAuditAccount) {
+        state.autoFilledAuditAccount = "";
+        render();
+        const inp = document.getElementById("auditMerchantAccountInput");
+        if (inp) {
+          inp.focus();
+          const len = inp.value.length;
+          inp.setSelectionRange(len, len);
+        }
+      }
+    }
+
+    function clearAuditAutoFilledFields() {
+      state.autoFilledAuditAccount = "";
+      state.auditForm.merchantPhone = "";
+      state.auditForm.serialNumber = "";
+      state.auditForm.sheetType = "fast repair";
+      state.auditForm.deviceType = "تأمين ريتيل";
+      render();
     }
 
     function getSubordinateSupervisors(managerId) {
@@ -1001,7 +1180,7 @@
           replaceSerial: f.replaceSerial.trim(),
           otherMerchantAccount: f.otherMerchantAccount.trim(),
           postMaintenanceStatus: f.postMaintenanceStatus,
-          issueType: f.postMaintenanceStatus === "مشكلة قطع غيار" ? "لا يوجد (مشكلة قطع غيار)" : f.issueType,
+          issueType: f.postMaintenanceStatus === "مشكلة قطع غيار" ? "" : f.issueType,
           notes: f.notes.trim(),
           photoCount: photosCopy.length,
           photos: photosCopy,
@@ -1026,6 +1205,7 @@
           notes: "",
           photos: []
         };
+        state.autoFilledClosureAccount = "";
         state.showPreview = false;
 
         await sendToWhatsAppWithPhotos(whatsappText, photosCopy);
@@ -1068,6 +1248,7 @@
           notes: "",
           photos: []
         };
+        state.autoFilledAuditAccount = "";
         state.showPreview = false;
 
         await sendToWhatsAppWithPhotos(whatsappText, photosCopy);
@@ -1243,7 +1424,7 @@
         "موديل الجهاز": r.deviceModel || "",
         "حالة الربليس": r.replaceStatus || "",
         "سيريال الربليس": r.replaceSerial || "",
-        "رقم الحساب الآخر للعميل": r.otherMerchantAccount || "",
+        "رقم الحساب الآخر": r.otherMerchantAccount || "",
         "حالة الجهاز بعد الصيانة": r.postMaintenanceStatus || "",
         "نوع العطل": r.issueType || "",
         "الملاحظات": r.notes || "",
@@ -1251,11 +1432,65 @@
       }));
 
       const ws = XLSX.utils.json_to_sheet(exportData);
+      const colWidths = [
+        { wch: 15 },
+        { wch: 24 },
+        { wch: 22 },
+        { wch: 16 },
+        { wch: 22 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 16 },
+        { wch: 20 },
+        { wch: 18 },
+        { wch: 28 },
+        { wch: 20 },
+        { wch: 22 },
+        { wch: 34 },
+        { wch: 22 },
+        { wch: 30 },
+        { wch: 12 }
+      ];
+      ws["!cols"] = colWidths;
+
+      const range = XLSX.utils.decode_range(ws["!ref"] || "A1:Q1");
+      for (let R = range.s.r; R <= range.e.r; ++R) {
+        for (let C = range.s.c; C <= range.e.c; ++C) {
+          const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
+          const cell = ws[cellRef];
+          if (!cell) continue;
+          cell.s = {
+            alignment: {
+              horizontal: "right",
+              vertical: "center",
+              wrapText: true
+            },
+            font: {
+              name: "Cairo",
+              sz: R === 0 ? 11 : 10,
+              bold: R === 0 || C === 4 || C === 6
+            },
+            fill: R === 0 ? { fgColor: { rgb: "172554" } } : (R % 2 === 0 ? { fgColor: { rgb: "F8FAFC" } } : undefined),
+            border: {
+              top: { style: "thin", color: { rgb: "CBD5E1" } },
+              bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+              left: { style: "thin", color: { rgb: "CBD5E1" } },
+              right: { style: "thin", color: { rgb: "CBD5E1" } }
+            }
+          };
+          if (R === 0 && cell.s.font) {
+            cell.s.font.color = { rgb: "FFFFFF" };
+          }
+        }
+      }
+
+      ws["!rows"] = Array.from({ length: range.e.r + 1 }, (_, idx) => ({ hpt: idx === 0 ? 28 : 24 }));
+
       const wb = XLSX.utils.book_new();
       wb.Workbook = wb.Workbook || {};
       wb.Workbook.Views = [{ RTL: true }];
       XLSX.utils.book_append_sheet(wb, ws, "التقارير");
-      XLSX.writeFile(wb, filename);
+      XLSX.writeFile(wb, filename, { cellStyles: true });
     }
 
     function escapeHtml(str) {
@@ -1267,18 +1502,51 @@
     }
 
     function renderLightboxModal() {
-      if (!state.lightboxImage) return "";
+      const lb = state.lightbox;
+      if (!lb || !lb.open || !lb.images || !lb.images.length) return "";
+      const currentImg = lb.images[lb.index] || lb.images[0];
+      const imgSrc = typeof currentImg === "string" ? currentImg : currentImg.dataUrl;
+      const total = lb.images.length;
+      const zoomPct = Math.round((lb.zoom || 1) * 100);
+
       return `
-        <div onclick="state.lightboxImage=''; render();" class="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
-          <div onclick="event.stopPropagation();" class="max-w-3xl w-full bg-slate-900 rounded-2xl p-4 space-y-3 border border-slate-700">
-            <div class="flex items-center justify-between text-white">
-              <span class="text-xs font-bold">عرض الصورة المرفقة</span>
-              <button type="button" onclick="state.lightboxImage=''; render();"
-                class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">إغلاق ×</button>
+        <div onclick="state.lightbox.open=false; render();" class="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 md:p-5">
+          <div onclick="event.stopPropagation();" class="max-w-4xl w-full bg-slate-900 rounded-2xl p-4 space-y-3 border border-slate-700 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-white border-b border-slate-800 pb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold text-amber-400">صورة ${lb.index + 1} من ${total}</span>
+                ${lb.title ? `<span class="text-xs font-bold text-slate-300">• ${escapeHtml(lb.title)}</span>` : ""}
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="changeLightboxZoom(0.25)"
+                  class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold">+ تكبير</button>
+                <span class="px-2 py-1 text-xs font-bold text-slate-300">${zoomPct}%</span>
+                <button type="button" onclick="changeLightboxZoom(-0.25)"
+                  class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold">- تصغير</button>
+                <button type="button" onclick="state.lightbox.zoom=1; render();"
+                  class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">100%</button>
+                <button type="button" onclick="state.lightbox.open=false; render();"
+                  class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-extrabold">إغلاق ×</button>
+              </div>
             </div>
-            <div class="max-h-[75vh] overflow-auto flex justify-center">
-              <img src="${state.lightboxImage}" class="max-w-full rounded-xl object-contain" />
+
+            <div class="max-h-[72vh] overflow-auto flex items-center justify-center bg-slate-950/60 rounded-xl p-2">
+              <img src="${imgSrc}" style="transform: scale(${lb.zoom || 1}); transform-origin: center center; transition: transform 0.15s ease;"
+                class="max-w-full max-h-[68vh] rounded-lg object-contain select-none" />
             </div>
+
+            ${total > 1 ? `
+              <div class="flex items-center justify-between gap-3 pt-1">
+                <button type="button" onclick="stepLightboxIndex(1)"
+                  class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold">
+                  ← الصورة التالية
+                </button>
+                <button type="button" onclick="stepLightboxIndex(-1)"
+                  class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold">
+                  الصورة السابقة →
+                </button>
+              </div>
+            ` : ""}
           </div>
         </div>
       `;
@@ -1369,8 +1637,9 @@
             <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
               <div class="text-center space-y-2">
                 <div class="flex justify-center">
-                  ${getFawryLogoSvg("w-16 h-16", true)}
+                  ${getFawryLogoSvg("w-16 h-16")}
                 </div>
+                <div class="text-xs font-extrabold tracking-wide text-amber-600">Fawry | شركة فوري</div>
                 <h1 class="text-2xl font-extrabold text-slate-900">نظام صيانة ومتابعة فوري</h1>
                 <p class="text-xs text-slate-500">تسجيل الدخول أو إنشاء حساب بانتظار اعتماد الإدارة</p>
                 <button type="button" onclick="installPwaApp()"
@@ -1594,11 +1863,127 @@
       `;
     }
 
+    function renderReportsStyledTable(reportsList, opts = {}) {
+      if (!reportsList || !reportsList.length) {
+        return `<div class="p-8 text-center text-slate-500 text-xs font-bold bg-slate-50 rounded-2xl border border-slate-200">لا توجد تقارير مطابقة حالياً.</div>`;
+      }
+
+      return `
+        <div class="overflow-x-auto rounded-2xl border border-slate-300 shadow-sm bg-white">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-blue-950 text-white text-xs font-extrabold">
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[115px] whitespace-nowrap">التاريخ</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[165px] whitespace-nowrap">نوع التقرير</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[160px] whitespace-nowrap">المندوب</th>
+                ${opts.showSupervisor ? `<th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">المشرف</th>` : ""}
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[155px] whitespace-nowrap">رقم الحساب</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[145px] whitespace-nowrap">رقم التليفون</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">السيريال</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[130px] whitespace-nowrap">نوع الشيت</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">القسم / الجهاز</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[190px] whitespace-nowrap">حالة الربليس</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[210px] whitespace-nowrap">بعد الصيانة</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[140px] whitespace-nowrap">نوع العطل</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[200px] whitespace-nowrap">الملاحظات</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">الصور</th>
+                <th class="py-3.5 px-4 border-b border-blue-900 min-w-[180px] whitespace-nowrap">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-xs">
+              ${reportsList.map((r, idx) => {
+                const text = getReportFormattedText(r);
+                const photos = Array.isArray(r.photos) ? r.photos : [];
+                const supObj = opts.showSupervisor ? state.users.find(u => u.id === r.supervisorId) : null;
+                const isPreviewOpen = state.supervisorPreviewReportId === r.id;
+                const rowBg = idx % 2 === 0 ? "bg-white hover:bg-blue-50/40" : "bg-slate-50/80 hover:bg-blue-50/40";
+                const cardTitle = `${r.merchantAccount || ""} - ${r.serialNumber || ""}`;
+
+                return `
+                  <tr class="${rowBg} align-top transition">
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-700 whitespace-normal break-words">${escapeHtml(r.dateStr || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 whitespace-normal break-words">
+                      <span class="inline-block px-2.5 py-1 rounded-lg font-extrabold ${r.type === "audit" ? "bg-indigo-100 text-indigo-900" : "bg-emerald-100 text-emerald-900"}">
+                        ${escapeHtml(r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "تقرير إغلاق طلب الصيانة"))}
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-extrabold text-slate-900 whitespace-normal break-words">
+                      ${escapeHtml(r.repName || "")}
+                      <div class="text-[11px] font-bold text-slate-500">${escapeHtml(r.repCode || "")}</div>
+                    </td>
+                    ${opts.showSupervisor ? `
+                      <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-800 whitespace-normal break-words">
+                        ${escapeHtml(supObj ? supObj.name : (r.supervisorName || "-"))}
+                      </td>
+                    ` : ""}
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-extrabold text-blue-900 whitespace-normal break-words">${escapeHtml(r.merchantAccount || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-800 whitespace-normal break-words">${escapeHtml(r.merchantPhone || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-extrabold text-slate-900 whitespace-normal break-words">
+                      ${escapeHtml(r.serialNumber || "")}
+                      ${r.replaceSerial ? `<div class="text-[11px] font-bold text-blue-800 mt-0.5">ربليس: ${escapeHtml(r.replaceSerial)}</div>` : ""}
+                    </td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-800 whitespace-normal break-words">${escapeHtml(r.sheetType || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-800 whitespace-normal break-words">
+                      ${escapeHtml(r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""))}
+                      ${r.deviceModel ? `<div class="text-[11px] font-bold text-slate-500 mt-0.5">${escapeHtml(r.deviceModel)}</div>` : ""}
+                    </td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-800 whitespace-normal break-words">
+                      ${escapeHtml(r.replaceStatus || "")}
+                      ${r.otherMerchantAccount ? `<div class="text-[11px] font-bold text-blue-800 mt-0.5">${escapeHtml(r.otherMerchantAccount)}</div>` : ""}
+                    </td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-800 whitespace-normal break-words">${escapeHtml(r.postMaintenanceStatus || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-800 whitespace-normal break-words">${escapeHtml(r.issueType || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 font-bold text-slate-700 whitespace-normal break-words">${escapeHtml(r.notes || "")}</td>
+                    <td class="py-3.5 px-4 border-l border-slate-200 whitespace-normal">
+                      ${photos.length > 0 ? `
+                        <div class="flex flex-wrap gap-1.5">
+                          ${photos.map((p, pIdx) => `
+                            <button type="button" onclick='openImageLightbox(${JSON.stringify(photos)}, ${pIdx}, ${JSON.stringify(cardTitle)})'
+                              class="w-12 h-12 rounded-lg overflow-hidden border border-slate-300 bg-white hover:ring-2 hover:ring-blue-600 transition shrink-0">
+                              <img src="${p.dataUrl}" class="w-full h-full object-cover" />
+                            </button>
+                          `).join("")}
+                        </div>
+                      ` : `<span class="text-slate-400 font-bold">-</span>`}
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-normal">
+                      <div class="flex flex-col gap-1.5">
+                        <button type="button" onclick="state.supervisorPreviewReportId = (state.supervisorPreviewReportId === '${r.id}' ? null : '${r.id}'); render();"
+                          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-[11px]">
+                          ${isPreviewOpen ? "إخفاء المعاينة" : "معاينة التقرير"}
+                        </button>
+                        <button type="button" onclick='sendToWhatsAppWithPhotos(${JSON.stringify(text)}, ${JSON.stringify(photos)})'
+                          class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px]">
+                          إرسال واتساب
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  ${isPreviewOpen ? `
+                    <tr class="bg-slate-900 text-slate-100">
+                      <td colspan="${opts.showSupervisor ? 15 : 14}" class="p-4">
+                        <div class="flex items-center justify-between text-xs font-extrabold text-amber-400 mb-2">
+                          <span>معاينة التقرير بتنسيق الواتساب</span>
+                          <button type="button" onclick="state.supervisorPreviewReportId = null; render();" class="text-slate-300 hover:text-white">إغلاق ×</button>
+                        </div>
+                        <pre class="whitespace-pre-wrap text-xs font-bold leading-relaxed font-sans text-slate-100">${escapeHtml(text)}</pre>
+                      </td>
+                    </tr>
+                  ` : ""}
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
     function renderReportFullCard(r, opts = {}) {
       const text = getReportFormattedText(r);
       const photos = Array.isArray(r.photos) ? r.photos : [];
       const supObj = opts.showSupervisor ? state.users.find(u => u.id === r.supervisorId) : null;
       const isPreviewOpen = state.supervisorPreviewReportId === r.id;
+      const cardTitle = `${r.merchantAccount || ""} - ${r.serialNumber || ""}`;
 
       return `
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -1607,23 +1992,23 @@
               <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${r.type === "audit" ? "bg-indigo-100 text-indigo-800" : "bg-emerald-100 text-emerald-800"}">
                 ${escapeHtml(r.typeLabel || (r.type === "audit" ? "تقرير أوديت" : "تقرير إغلاق طلب الصيانة"))}
               </span>
-              <span class="text-xs font-extrabold text-slate-900">حساب: <span class="text-blue-800">${escapeHtml(r.merchantAccount || "-")}</span></span>
-              <span class="text-xs text-slate-600">• سيريال: <strong>${escapeHtml(r.serialNumber || "-")}</strong></span>
-              <span class="text-xs text-slate-600">• شيت: <strong>${escapeHtml(r.sheetType || "-")}</strong></span>
+              <span class="text-xs font-extrabold text-slate-900">حساب: <span class="text-blue-800">${escapeHtml(r.merchantAccount || "")}</span></span>
+              <span class="text-xs text-slate-600">• سيريال: <strong>${escapeHtml(r.serialNumber || "")}</strong></span>
+              <span class="text-xs text-slate-600">• شيت: <strong>${escapeHtml(r.sheetType || "")}</strong></span>
             </div>
             <span class="text-xs text-slate-500">${escapeHtml(r.dateStr || "")}</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs text-slate-700">
             <div><span class="text-slate-500">المندوب:</span> <strong>${escapeHtml(r.repName || "")} (${escapeHtml(r.repCode || "")})</strong></div>
-            ${opts.showSupervisor ? `<div><span class="text-slate-500">المشرف التابع:</span> <strong>${escapeHtml(supObj ? supObj.name : "مشرف")}</strong></div>` : ""}
-            <div><span class="text-slate-500">تليفون التاجر:</span> <strong>${escapeHtml(r.merchantPhone || "-")}</strong></div>
-            <div><span class="text-slate-500">نوع الجهاز / القسم:</span> <strong>${escapeHtml(r.type === "audit" ? (r.deviceType || "-") : (r.departmentType || "-"))}</strong></div>
+            ${opts.showSupervisor ? `<div><span class="text-slate-500">المشرف التابع:</span> <strong>${escapeHtml(supObj ? supObj.name : "")}</strong></div>` : ""}
+            <div><span class="text-slate-500">تليفون التاجر:</span> <strong>${escapeHtml(r.merchantPhone || "")}</strong></div>
+            <div><span class="text-slate-500">نوع الجهاز / القسم:</span> <strong>${escapeHtml(r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""))}</strong></div>
             ${r.type !== "audit" ? `
-              <div><span class="text-slate-500">الموديل:</span> <strong>${escapeHtml(r.deviceModel || "-")}</strong></div>
-              <div><span class="text-slate-500">حالة الربليس:</span> <strong>${escapeHtml(r.replaceStatus || "-")}</strong></div>
-              <div><span class="text-slate-500">بعد الصيانة:</span> <strong>${escapeHtml(r.postMaintenanceStatus || "-")}</strong></div>
-              <div><span class="text-slate-500">نوع العطل:</span> <strong>${escapeHtml(r.issueType || "-")}</strong></div>
+              <div><span class="text-slate-500">الموديل:</span> <strong>${escapeHtml(r.deviceModel || "")}</strong></div>
+              <div><span class="text-slate-500">حالة الربليس:</span> <strong>${escapeHtml(r.replaceStatus || "")}</strong></div>
+              <div><span class="text-slate-500">بعد الصيانة:</span> <strong>${escapeHtml(r.postMaintenanceStatus || "")}</strong></div>
+              ${r.issueType ? `<div><span class="text-slate-500">نوع العطل:</span> <strong>${escapeHtml(r.issueType)}</strong></div>` : ""}
             ` : ""}
           </div>
 
@@ -1633,17 +2018,17 @@
 
           ${photos.length > 0 ? `
             <div class="space-y-1.5">
-              <div class="text-xs font-bold text-slate-700">الصور المرفقة (${photos.length}):</div>
+              <div class="text-xs font-bold text-slate-700">الصور المرفقة (${photos.length}) - اضغط للتكبير:</div>
               <div class="flex flex-wrap gap-2">
-                ${photos.map(p => `
-                  <button type="button" onclick="state.lightboxImage = ${JSON.stringify(p.dataUrl)}; render();"
+                ${photos.map((p, pIdx) => `
+                  <button type="button" onclick='openImageLightbox(${JSON.stringify(photos)}, ${pIdx}, ${JSON.stringify(cardTitle)})'
                     class="w-20 h-20 rounded-xl overflow-hidden border border-slate-300 bg-white hover:ring-2 hover:ring-blue-600 transition">
                     <img src="${p.dataUrl}" class="w-full h-full object-cover" />
                   </button>
                 `).join("")}
               </div>
             </div>
-          ` : `<div class="text-[11px] text-slate-400">لا توجد صور مرفقة بهذا التقرير.</div>`}
+          ` : ""}
 
           ${isPreviewOpen ? `
             <div class="p-3.5 rounded-xl bg-slate-900 text-slate-100 space-y-2 border border-slate-700">
@@ -1731,7 +2116,7 @@
               <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                   <h2 class="text-xl font-extrabold text-slate-900">نموذج تقرير المندوب</h2>
-                  <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير، عاين التقرير قبل الإرسال، ثم أرسله عبر واتساب مع إرفاق الصور</p>
+                  <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير، أدخل رقم الحساب ليتم استرجاع بياناته السابقة تلقائياً، وعاينه قبل الإرسال</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   <button type="button" onclick="state.reportType='closure'; state.showPreview=false; render();"
@@ -1747,6 +2132,15 @@
 
               <form onsubmit="confirmAndSendRepReport(event)" class="space-y-4">
                 ${!isAudit ? `
+                  ${state.autoFilledClosureAccount ? `
+                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
+                      <span>✓ تم استرجاع البيانات السابقة للحساب (<strong>${escapeHtml(state.autoFilledClosureAccount)}</strong>) تلقائياً ويمكنك تعديل أي خانة.</span>
+                      <button type="button" onclick="clearClosureAutoFilledFields()" class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-bold hover:bg-emerald-100">
+                        مسح البيانات المسترجعة
+                      </button>
+                    </div>
+                  ` : ""}
+
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label class="block text-xs font-bold text-slate-700 mb-1">اسم الموظف بالكامل (تلقائي)</label>
@@ -1759,9 +2153,9 @@
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" />
                     </div>
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
-                      <input type="text" required value="${escapeHtml(cf.merchantAccount)}"
-                        oninput="state.closureForm.merchantAccount = this.value"
+                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر * (يمتلئ تلقائياً إذا كان مسجلاً)</label>
+                      <input id="closureMerchantAccountInput" type="text" required value="${escapeHtml(cf.merchantAccount)}"
+                        oninput="handleClosureMerchantAccountInput(this.value)"
                         placeholder="أدخل رقم حساب التاجر"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
                     </div>
@@ -1854,7 +2248,7 @@
                       <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">نوع العطل</label>
                         <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
-                          تم الاستغناء عن خانة نوع العطل لاختيار (مشكلة قطع غيار)
+                          تم الاستغناء عن خانة نوع العطل لاختيار مشكلة قطع غيار
                         </div>
                       </div>
                     `}
@@ -1892,11 +2286,20 @@
                     ` : ""}
                   </div>
                 ` : `
+                  ${state.autoFilledAuditAccount ? `
+                    <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+                      <span>✓ تم استرجاع البيانات السابقة للحساب (<strong>${escapeHtml(state.autoFilledAuditAccount)}</strong>) تلقائياً ويمكنك تعديل أي خانة.</span>
+                      <button type="button" onclick="clearAuditAutoFilledFields()" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-800 font-bold hover:bg-indigo-100">
+                        مسح البيانات المسترجعة
+                      </button>
+                    </div>
+                  ` : ""}
+
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر *</label>
-                      <input type="text" required value="${escapeHtml(af.merchantAccount)}"
-                        oninput="state.auditForm.merchantAccount = this.value"
+                      <label class="block text-xs font-bold text-slate-700 mb-1">رقم حساب التاجر * (يمتلئ تلقائياً إذا كان مسجلاً)</label>
+                      <input id="auditMerchantAccountInput" type="text" required value="${escapeHtml(af.merchantAccount)}"
+                        oninput="handleAuditMerchantAccountInput(this.value)"
                         placeholder="أدخل رقم حساب التاجر"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
                     </div>
@@ -2093,9 +2496,9 @@
                     <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
                       <div>
                         <div class="font-bold text-slate-900">${a.targetType === "supervisor" ? "تنبيه من مدير المنطقة" : "المندوب: " + escapeHtml(a.repName || "") + " (" + escapeHtml(a.repCode || "") + ")"}</div>
-                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "-")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
+                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount || "")}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone || "")}</strong></div>
                       </div>
-                      <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr)}</span>
+                      <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr || "")}</span>
                     </div>
                   `).join("")}
                 </div>
@@ -2113,7 +2516,7 @@
                       <span class="font-extrabold text-blue-800">${escapeHtml(fb.repName || "")} (${escapeHtml(fb.repCode || "")})</span>
                       <span class="text-slate-500">${escapeHtml(fb.dateStr || "")}</span>
                     </div>
-                    <p class="text-sm text-slate-800">${escapeHtml(fb.message || "")}</p>
+                    <p class="text-sm font-bold text-slate-800">${escapeHtml(fb.message || "")}</p>
                   </div>
                 `).join("")}
               </div>
@@ -2124,11 +2527,11 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-lg font-extrabold text-slate-900">تقارير المناديب (محفوظة مدى الحياة مع الصور)</h3>
-                <p class="text-xs text-slate-500">عرض كامل للتقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
+                <p class="text-xs text-slate-500">جدول منسق لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
               <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
                 class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
-                ⬇ تصدير إكسيل (RTL)
+                ⬇ تصدير إكسيل منسق (RTL)
               </button>
             </div>
 
@@ -2145,11 +2548,7 @@
               </select>
             </div>
 
-            <div class="space-y-3">
-              ${filteredReports.length === 0 ? `
-                <div class="p-6 text-center text-slate-500 text-xs bg-slate-50 rounded-2xl">لا توجد تقارير مطابقة حالياً.</div>
-              ` : filteredReports.map(r => renderReportFullCard(r, { allowPreview: true, showSupervisor: false })).join("")}
-            </div>
+            ${renderReportsStyledTable(filteredReports, { showSupervisor: false })}
           </div>
         </div>
       `;
@@ -2275,9 +2674,9 @@
                     <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
                       <div>
                         <div class="font-bold text-slate-900">المشرف: ${escapeHtml(a.supervisorName || "")} (${escapeHtml(a.supervisorCode || "")})</div>
-                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "-")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount)}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong></div>
+                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount || "")}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone || "")}</strong></div>
                       </div>
-                      <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr)}</span>
+                      <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr || "")}</span>
                     </div>
                   `).join("")}
                 </div>
@@ -2297,7 +2696,7 @@
                         <span class="font-extrabold text-blue-800">المشرف: ${escapeHtml(supObj ? supObj.name : fb.supervisorName || "")}</span>
                         <span class="text-slate-500">${escapeHtml(fb.dateStr || "")}</span>
                       </div>
-                      <p class="text-sm text-slate-800">${escapeHtml(fb.message || "")}</p>
+                      <p class="text-sm font-bold text-slate-800">${escapeHtml(fb.message || "")}</p>
                     </div>
                   `;
                 }).join("")}
@@ -2309,11 +2708,11 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-lg font-extrabold text-slate-900">تقارير فرق المشرفين (محفوظة مدى الحياة مع الصور)</h3>
-                <p class="text-xs text-slate-500">عرض كامل للتقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
+                <p class="text-xs text-slate-500">جدول منسق لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
               <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser))"
                 class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
-                ⬇ تصدير إكسيل (RTL)
+                ⬇ تصدير إكسيل منسق (RTL)
               </button>
             </div>
 
@@ -2330,11 +2729,7 @@
               </select>
             </div>
 
-            <div class="space-y-3">
-              ${filteredReports.length === 0 ? `
-                <div class="p-6 text-center text-slate-500 text-xs bg-slate-50 rounded-2xl">لا توجد تقارير مطابقة حالياً.</div>
-              ` : filteredReports.map(r => renderReportFullCard(r, { allowPreview: true, showSupervisor: true })).join("")}
-            </div>
+            ${renderReportsStyledTable(filteredReports, { showSupervisor: true })}
           </div>
         </div>
       `;
@@ -2351,10 +2746,11 @@
           <header class="bg-blue-950 text-white px-4 py-3.5 shadow-md">
             <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                ${getFawryLogoSvg("w-11 h-11", true)}
+                ${getFawryLogoSvg("w-11 h-11")}
                 <div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-extrabold text-sm md:text-base">نظام صيانة ومتابعة فوري</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-white/10 text-amber-300">Fawry</span>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950">${roleLabel(u.role)}</span>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${state.cloudConnected ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700 text-slate-300"}">
                       ${state.cloudConnected ? "متصل بالسحابة" : "وضع محلي"}
