@@ -35,7 +35,7 @@
           <i class="fa-solid fa-bolt"></i>
         </div>
         <h1 class="text-2xl font-extrabold text-blue-900">نظام صيانة ومتابعة فوري</h1>
-        <p class="text-sm text-gray-500 mt-1">تسجيل الدخول أو إنشاء حساب جديد باعتماد الأدمن</p>
+        <p class="text-sm text-gray-500 mt-1">تسجيل الدخول أو إنشاء حساب جديد باعتماد الإدارة</p>
       </div>
 
       <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-xl mb-5">
@@ -49,16 +49,22 @@
         </button>
       </div>
 
-      <!-- نموذج تسجيل الدخول (للأدمن أو أي عضو مسجل) -->
+      <!-- رسالة انتظار اعتماد الحساب -->
+      <div id="pendingApprovalNotice" class="hidden mb-4 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs leading-relaxed">
+        <div class="font-extrabold text-sm mb-1"><i class="fa-solid fa-hourglass-half ml-1"></i> الحساب قيد انتظار موافقة الإدارة</div>
+        تم تسجيل حسابك بنجاح، ولن يفتح معك النظام قبل اعتماد الإدارة وتحديد دورك الفعلي (مندوب / مشرف / مدير منطقة).
+      </div>
+
+      <!-- نموذج تسجيل الدخول -->
       <form id="loginForm" class="space-y-4">
         <div>
-          <label class="block text-sm font-bold text-gray-700 mb-1">الرقم الوظيفي / الإيميل / الاسم</label>
-          <input type="text" id="loginCode" required placeholder="أدخل الرقم الوظيفي أو إيميل الأدمن..."
+          <label class="block text-sm font-bold text-gray-700 mb-1">اسم المستخدم أو الرقم الوظيفي</label>
+          <input type="text" id="loginCode" required placeholder="أدخل اسم المستخدم أو الرقم الوظيفي..."
             class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 focus:outline-none" />
         </div>
 
         <div>
-          <label class="block text-sm font-bold text-gray-700 mb-1">كلمة المرور (Password)</label>
+          <label class="block text-sm font-bold text-gray-700 mb-1">كلمة السر</label>
           <input type="password" id="loginPin" required placeholder="••••••••"
             class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 focus:outline-none text-left" dir="ltr" />
         </div>
@@ -67,13 +73,9 @@
           class="w-full py-3 rounded-xl fawry-gradient text-white font-bold text-lg shadow-lg hover:opacity-95 transition">
           دخول للنظام <i class="fa-solid fa-arrow-left mr-2"></i>
         </button>
-
-        <div class="text-[11px] text-gray-400 text-center pt-1">
-          حساب الأدمن الافتراضي: <span class="font-mono">admin@fawry.local</span> / <span class="font-mono">Admin@2026</span>
-        </div>
       </form>
 
-      <!-- نموذج إنشاء حساب جديد بنفسه (يُحدد دوره من الأدمن) -->
+      <!-- نموذج إنشاء حساب جديد -->
       <form id="registerForm" class="hidden space-y-3">
         <div>
           <label class="block text-xs font-bold text-gray-700 mb-1">الاسم بالكامل *</label>
@@ -88,18 +90,18 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-gray-700 mb-1">كلمة المرور (Password) *</label>
-          <input type="password" id="regPin" required minlength="4" placeholder="اختر كلمة مرور (4 أحرف/أرقام على الأقل)"
+          <label class="block text-xs font-bold text-gray-700 mb-1">كلمة السر *</label>
+          <input type="password" id="regPin" required minlength="4" placeholder="اختر كلمة سر (4 أحرف/أرقام على الأقل)"
             class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-600 text-sm text-left" dir="ltr" />
         </div>
 
         <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
-          يتم إنشاء الحساب مبدئياً كـ <b>مندوب</b> ويقوم <b>الأدمن</b> بتحديد أو تعديل صلاحيتك (مندوب / مشرف / مدير منطقة) من لوحة الإدارة.
+          بعد إنشاء الحساب سيظل <b>بانتظار موافقة الإدارة</b> ولا يفتح إلا بعد قبول الحساب وتحديد الدور من الأدمن.
         </div>
 
         <button type="submit"
           class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-base shadow-lg hover:bg-emerald-700 transition">
-          إنشاء الحساب والدخول <i class="fa-solid fa-user-check mr-1"></i>
+          إرسال طلب إنشاء الحساب <i class="fa-solid fa-user-clock mr-1"></i>
         </button>
       </form>
     </div>
@@ -146,11 +148,11 @@
           <div id="statTotal" class="text-2xl font-extrabold text-blue-900 mt-1">0</div>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-          <div class="text-xs text-gray-500 font-bold">أوديت</div>
+          <div class="text-xs text-gray-500 font-bold">تقرير أوديت</div>
           <div id="statAudit" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-          <div class="text-xs text-gray-500 font-bold">إغلاق طلب الصيانة</div>
+          <div class="text-xs text-gray-500 font-bold">تقرير إغلاق طلب الصيانة</div>
           <div id="statClosure" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
@@ -162,7 +164,7 @@
       <!-- التبويبات -->
       <div class="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
         <button onclick="switchTab('newReport')" id="tabBtnNewReport" class="px-4 py-2 rounded-xl font-bold text-sm bg-blue-700 text-white shadow">
-          <i class="fa-solid fa-plus-circle ml-1"></i> تسجيل تقرير (أوديت / إغلاق)
+          <i class="fa-solid fa-plus-circle ml-1"></i> تسجيل تقرير (أوديت / إغلاق صيانة)
         </button>
         <button onclick="switchTab('reportsList')" id="tabBtnReportsList" class="px-4 py-2 rounded-xl font-bold text-sm bg-white text-gray-700 hover:bg-gray-100 border border-gray-200">
           <i class="fa-solid fa-table-list ml-1"></i> سجل الحسابات وفيد باك الإكسيل
@@ -171,14 +173,14 @@
           <i class="fa-solid fa-ban ml-1"></i> الزيارات التي لم تتم (المشرف)
         </button>
         <button onclick="switchTab('teamManage')" id="tabBtnTeamManage" class="hidden px-4 py-2 rounded-xl font-bold text-sm bg-white text-red-700 hover:bg-red-50 border border-red-200">
-          <i class="fa-solid fa-user-shield ml-1"></i> إدارة الفريق وتحديد الأدوار (الأدمن)
+          <i class="fa-solid fa-user-shield ml-1"></i> اعتماد الحسابات والأدوار (الأدمن)
         </button>
       </div>
 
       <!-- تبويب 1: تسجيل تقرير -->
       <section id="tabNewReport" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6">
         <h2 class="text-lg font-extrabold text-blue-900 mb-4 flex items-center gap-2">
-          <i class="fa-solid fa-file-circle-plus text-blue-600"></i> تسجيل تقرير حسب النوع (أوديت / إغلاق طلب الصيانة)
+          <i class="fa-solid fa-file-circle-plus text-blue-600"></i> تسجيل تقرير (تقرير أوديت / تقرير إغلاق طلب الصيانة)
         </h2>
 
         <div id="previousAccountAlert" class="hidden mb-4 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm">
@@ -202,8 +204,8 @@
             <div>
               <label class="block text-xs font-bold text-gray-700 mb-1">نوع التقرير *</label>
               <select id="reportType" required onchange="toggleTypeSpecificFields()" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-blue-600 font-bold text-blue-900">
-                <option value="أوديت">أوديت</option>
-                <option value="إغلاق طلب الصيانة">إغلاق طلب الصيانة</option>
+                <option value="تقرير أوديت">تقرير أوديت</option>
+                <option value="تقرير إغلاق طلب الصيانة">تقرير إغلاق طلب الصيانة</option>
               </select>
             </div>
 
@@ -258,10 +260,10 @@
             </div>
           </div>
 
-          <!-- اختيارات الأوديت -->
+          <!-- بيانات واختيارات تقرير الأوديت -->
           <div id="auditFieldsBox" class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-4">
             <div class="text-sm font-extrabold text-indigo-950 flex items-center gap-2">
-              <i class="fa-solid fa-magnifying-glass-chart"></i> اختيارات تقرير الأوديت
+              <i class="fa-solid fa-magnifying-glass-chart"></i> بيانات واختيارات تقرير الأوديت
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
@@ -288,14 +290,14 @@
             </div>
           </div>
 
-          <!-- اختيارات إغلاق طلب الصيانة -->
+          <!-- بيانات واختيارات تقرير إغلاق طلب الصيانة -->
           <div id="closureFieldsBox" class="hidden p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-4">
             <div class="text-sm font-extrabold text-emerald-950 flex items-center gap-2">
-              <i class="fa-solid fa-circle-check"></i> اختيارات تقرير إغلاق طلب الصيانة
+              <i class="fa-solid fa-circle-check"></i> بيانات واختيارات تقرير إغلاق طلب الصيانة
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label class="block text-xs font-bold text-emerald-950 mb-1">نوع العطل / الإجراء *</label>
+                <label class="block text-xs font-bold text-emerald-950 mb-1">نوع العطل *</label>
                 <select id="faultType" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-white focus:ring-2 focus:ring-emerald-600">
                   <option value="">-- اختر موديل الماكينة أولاً --</option>
                 </select>
@@ -362,8 +364,8 @@
 
             <select id="filterReportType" onchange="refreshVisibleReports()" class="px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white focus:ring-2 focus:ring-blue-600">
               <option value="ALL">كل الأنواع</option>
-              <option value="أوديت">أوديت</option>
-              <option value="إغلاق طلب الصيانة">إغلاق طلب الصيانة</option>
+              <option value="تقرير أوديت">تقرير أوديت</option>
+              <option value="تقرير إغلاق طلب الصيانة">تقرير إغلاق طلب الصيانة</option>
             </select>
 
             <input type="date" id="filterReportDate" onchange="refreshVisibleReports()" title="اختر اليوم"
@@ -483,28 +485,28 @@
         </div>
       </section>
 
-      <!-- تبويب 4: إدارة الفريق وتحديد الأدوار (الأدمن) -->
+      <!-- تبويب 4: اعتماد الحسابات وتحديد الأدوار (الأدمن) -->
       <section id="tabTeamManage" class="hidden bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 space-y-5">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div>
             <h2 class="text-lg font-extrabold text-red-900">
-              <i class="fa-solid fa-user-shield text-red-600 ml-1"></i> إدارة الفريق وتحديد الصلاحيات (مندوب / مشرف / مدير منطقة)
+              <i class="fa-solid fa-user-shield text-red-600 ml-1"></i> اعتماد الحسابات وتحديد الصلاحيات (مندوب / مشرف / مدير منطقة)
             </h2>
-            <p class="text-xs text-gray-500 mt-0.5">الأدمن يحدد أو يغير دور أي حساب مباشرة من القائمة المنسدلة بجانب كل عضو.</p>
+            <p class="text-xs text-gray-500 mt-0.5">أي حساب جديد يظهر هنا بحالة (بانتظار الموافقة) ولا يفتح معه النظام إلا بعد الضغط على (اعتماد وتحديد الدور) من الأدمن.</p>
           </div>
         </div>
 
         <form id="addUserForm" class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-gray-50 p-4 rounded-xl border border-gray-200">
           <input type="text" id="newUserName" required placeholder="الاسم بالكامل" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" />
           <input type="text" id="newUserCode" required placeholder="الرقم الوظيفي" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" dir="ltr" />
-          <input type="password" id="newUserPin" required placeholder="كلمة المرور" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" dir="ltr" />
+          <input type="password" id="newUserPin" required placeholder="كلمة السر" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" dir="ltr" />
           <select id="newUserRole" class="px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white font-bold">
-            <option value="rep">موظف / مندوب</option>
+            <option value="rep">مندوب</option>
             <option value="supervisor">مشرف</option>
             <option value="manager">مدير منطقة</option>
           </select>
           <button type="submit" class="px-4 py-2 rounded-lg bg-blue-700 text-white font-bold text-sm hover:bg-blue-800">
-            <i class="fa-solid fa-user-plus ml-1"></i> إضافة وتحديد الدور
+            <i class="fa-solid fa-user-plus ml-1"></i> إضافة معتمد
           </button>
         </form>
 
@@ -513,10 +515,10 @@
             <thead class="bg-gray-100 text-gray-700 text-xs">
               <tr>
                 <th class="p-3">الاسم</th>
-                <th class="p-3">الرقم الوظيفي / الحساب</th>
-                <th class="p-3">الدور الحالي</th>
+                <th class="p-3">الرقم الوظيفي</th>
+                <th class="p-3">حالة الحساب</th>
                 <th class="p-3">تحديد الدور بواسطة الأدمن</th>
-                <th class="p-3">حذف</th>
+                <th class="p-3">اعتماد / حذف</th>
               </tr>
             </thead>
             <tbody id="teamTableBody" class="divide-y divide-gray-100"></tbody>
@@ -555,7 +557,7 @@
 
       if ("serviceWorker" in navigator) {
         const swCode = `
-          const CACHE_NAME = 'fawry-maintenance-v9';
+          const CACHE_NAME = 'fawry-maintenance-v10';
           self.addEventListener('install', (e) => self.skipWaiting());
           self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
           self.addEventListener('fetch', (e) => {
@@ -604,12 +606,12 @@
     const db = firebase.firestore();
     db.enablePersistence().catch((err) => console.warn("Offline note:", err.code));
 
-    // الحساب الأدمن الرئيسي المسؤول عن تحديد وتعديل أدوار المستخدمين
     const ADMIN_ACCOUNT = {
-      code: "ADMIN@FAWRY.LOCAL",
-      pin: "Admin@2026",
-      name: "أدمن النظام",
-      role: "admin"
+      code: "FAWRY",
+      pin: "same1999",
+      name: "أدمن النظام (fawry)",
+      role: "admin",
+      approved: true
     };
 
     const todayIsoDefault = new Date().toISOString().split("T")[0];
@@ -626,6 +628,7 @@
       const registerForm = document.getElementById("registerForm");
       const loginBtn = document.getElementById("authModeLoginBtn");
       const regBtn = document.getElementById("authModeRegisterBtn");
+      document.getElementById("pendingApprovalNotice").classList.add("hidden");
 
       if (mode === "register") {
         loginForm.classList.add("hidden");
@@ -641,12 +644,12 @@
     }
 
     function toggleTypeSpecificFields() {
-      const typeVal = document.getElementById("reportType")?.value || "أوديت";
+      const typeVal = document.getElementById("reportType")?.value || "تقرير أوديت";
       const auditBox = document.getElementById("auditFieldsBox");
       const closureBox = document.getElementById("closureFieldsBox");
       const faultEl = document.getElementById("faultType");
 
-      if (typeVal === "أوديت") {
+      if (typeVal === "تقرير أوديت") {
         auditBox.classList.remove("hidden");
         closureBox.classList.add("hidden");
         if (faultEl) faultEl.required = false;
@@ -672,9 +675,9 @@
       "Sunmi V2": ["مشكلة شحن", "عطل طابعة", "تهنيج نظام / سوفت وير"]
     };
 
-    const LOCAL_USERS_KEY = "fawry_local_users_v9";
-    const LOCAL_REPORTS_KEY = "fawry_local_reports_v9";
-    const LOCAL_MISSED_KEY = "fawry_local_missed_visits_v9";
+    const LOCAL_USERS_KEY = "fawry_local_users_v10";
+    const LOCAL_REPORTS_KEY = "fawry_local_reports_v10";
+    const LOCAL_MISSED_KEY = "fawry_local_missed_visits_v10";
 
     let currentUser = null;
     let allUsers = [ADMIN_ACCOUNT, ...loadLocalUsers()];
@@ -725,7 +728,12 @@
       [...cloudUsers, ...loadLocalUsers()].forEach(u => {
         if (u && u.code && u.code.toUpperCase() !== ADMIN_ACCOUNT.code) {
           const upper = u.code.toUpperCase();
-          map.set(upper, { ...u, code: upper, role: u.role || "rep" });
+          map.set(upper, {
+            ...u,
+            code: upper,
+            role: u.role || "rep",
+            approved: Boolean(u.approved)
+          });
         }
       });
       allUsers = Array.from(map.values());
@@ -733,10 +741,12 @@
 
       if (currentUser && currentUser.code !== ADMIN_ACCOUNT.code) {
         const refreshed = allUsers.find(u => u.code === currentUser.code);
-        if (refreshed) {
+        if (refreshed && refreshed.approved) {
           currentUser = refreshed;
           localStorage.setItem("fawry_session_user", JSON.stringify(refreshed));
           updateHeaderAndPermissions();
+        } else if (refreshed && !refreshed.approved) {
+          logout();
         }
       }
 
@@ -752,7 +762,7 @@
       renderTeamTable();
     });
 
-    // إنشاء حساب جديد بنفسه (دوره الافتراضي مندوب حتى يحدده الأدمن)
+    // إنشاء حساب جديد: يظل غير معتمد (approved: false) حتى يقبله الأدمن
     document.getElementById("registerForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("regName").value.trim();
@@ -767,45 +777,45 @@
 
       const exists = allUsers.some(u => u.code.toUpperCase() === code);
       if (exists) {
-        alert("هذا الرقم الوظيفي مسجل بالفعل! يمكنك تسجيل الدخول به مباشرة.");
+        alert("هذا الرقم الوظيفي مسجل بالفعل! حاول تسجيل الدخول.");
         switchAuthMode("login");
         document.getElementById("loginCode").value = code;
         return;
       }
 
-      const newUser = {
+      const pendingUser = {
         name,
         code,
         pin,
-        role: "rep"
+        role: "rep",
+        approved: false
       };
 
-      const nextLocal = [...loadLocalUsers(), newUser];
+      const nextLocal = [...loadLocalUsers(), pendingUser];
       saveLocalUsers(nextLocal);
       mergeUsersList([]);
 
       try {
-        await db.collection("users").doc(code).set(newUser);
+        await db.collection("users").doc(code).set(pendingUser);
       } catch {}
 
-      currentUser = newUser;
-      localStorage.setItem("fawry_session_user", JSON.stringify(newUser));
       document.getElementById("registerForm").reset();
-      initAppForUser();
+      switchAuthMode("login");
+      document.getElementById("pendingApprovalNotice").classList.remove("hidden");
     });
 
-    // تسجيل الدخول (بالأدمن أو أي مستخدم مسجل)
+    // تسجيل الدخول: الأدمن (fawry / same1999) أو حساب معتمد من الإدارة
     document.getElementById("loginForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const inputVal = document.getElementById("loginCode").value.trim();
       const pin = document.getElementById("loginPin").value.trim();
+      document.getElementById("pendingApprovalNotice").classList.add("hidden");
 
-      const isAdminInput =
-        inputVal.toUpperCase() === ADMIN_ACCOUNT.code ||
-        inputVal.toLowerCase() === "admin" ||
-        inputVal === ADMIN_ACCOUNT.name;
+      const isAdmin =
+        (inputVal.toLowerCase() === "fawry" || inputVal.toUpperCase() === ADMIN_ACCOUNT.code) &&
+        pin === ADMIN_ACCOUNT.pin;
 
-      if (isAdminInput && pin === ADMIN_ACCOUNT.pin) {
+      if (isAdmin) {
         currentUser = { ...ADMIN_ACCOUNT };
         localStorage.setItem("fawry_session_user", JSON.stringify(currentUser));
         initAppForUser();
@@ -819,7 +829,12 @@
       );
 
       if (!found) {
-        alert("البيانات غير صحيحة! تأكد من الرقم الوظيفي أو إيميل الأدمن وكلمة المرور.");
+        alert("اسم المستخدم أو الرقم الوظيفي أو كلمة السر غير صحيحة.");
+        return;
+      }
+
+      if (!found.approved) {
+        document.getElementById("pendingApprovalNotice").classList.remove("hidden");
         return;
       }
 
@@ -867,6 +882,10 @@
     }
 
     function initAppForUser() {
+      if (!currentUser || (currentUser.role !== "admin" && !currentUser.approved)) {
+        logout();
+        return;
+      }
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
       updateHeaderAndPermissions();
@@ -881,7 +900,7 @@
     function populateRepDropdowns() {
       const filterSel = document.getElementById("filterRepSelect");
       const missedSel = document.getElementById("missedVisitRep");
-      const reps = allUsers.filter(u => u.code !== ADMIN_ACCOUNT.code && u.role === "rep");
+      const reps = allUsers.filter(u => u.code !== ADMIN_ACCOUNT.code && u.approved && u.role === "rep");
 
       if (filterSel) {
         const prev = filterSel.value || "ALL";
@@ -934,7 +953,7 @@
 
       let matches = getUserScopedPool().filter(r => (r.merchantCode || "").trim().toLowerCase() === q);
       if (repFilter && repFilter !== "ALL") matches = matches.filter(r => r.createdByCode === repFilter);
-      if (reportTypeFilter && reportTypeFilter !== "ALL") matches = matches.filter(r => (r.reportType || "إغلاق طلب الصيانة") === reportTypeFilter);
+      if (reportTypeFilter && reportTypeFilter !== "ALL") matches = matches.filter(r => (r.reportType || "") === reportTypeFilter);
       if (dateFilter) matches = matches.filter(r => (r.isoDate || "") === dateFilter);
       return matches;
     }
@@ -967,7 +986,7 @@
 
       alertBox.classList.remove("hidden");
       detailsBox.innerHTML = matches.slice(0, 3).map(m =>
-        `<div>• <b>${m.isoDate || m.dateStr}</b> — النوع: <b>${m.reportType || "إغلاق طلب الصيانة"}</b> | التاجر: <b>${m.merchantName}</b> | الحالة: <b>${m.status}</b> | فيد باك: ${m.supervisorFeedback || m.notes || "-"}</div>`
+        `<div>• <b>${m.isoDate || m.dateStr}</b> — النوع: <b>${m.reportType || "-"}</b> | التاجر: <b>${m.merchantName}</b> | الحالة: <b>${m.status}</b> | فيد باك: ${m.supervisorFeedback || m.notes || "-"}</div>`
       ).join("");
 
       refreshVisibleReports();
@@ -1031,7 +1050,7 @@
         faultType,
         closureAction,
         replacementSerial,
-        status: reportType === "أوديت" ? auditResult : closureStatus,
+        status: reportType === "تقرير أوديت" ? auditResult : closureStatus,
         notes: document.getElementById("notes").value.trim(),
         supervisorFeedback: "",
         createdByCode: currentUser.code,
@@ -1063,7 +1082,7 @@
       document.getElementById("reportDate").value = keepDate;
       toggleTypeSpecificFields();
       document.getElementById("previousAccountAlert").classList.add("hidden");
-      alert(`✅ تم حفظ تقرير (${payload.reportType}) ليوم ${payload.isoDate} بنجاح!`);
+      alert(`✅ تم حفظ (${payload.reportType}) ليوم ${payload.isoDate} بنجاح!`);
     });
 
     async function saveAndSendWhatsApp() {
@@ -1085,12 +1104,12 @@
     }
 
     function openWhatsAppReport(r) {
-      const isAudit = (r.reportType || "") === "أوديت";
+      const isAudit = (r.reportType || "") === "تقرير أوديت";
       const typeDetails = isAudit
         ? `🔍 نتيجة الأوديت: ${r.auditResult || r.status}\n📋 مطابقة السيريال/الملحقات: ${r.auditSerialCheck || "-"}\n🗒️ ملاحظة الأوديت: ${r.auditNote || "-"}`
         : `🛠️ العطل: ${r.faultType || "-"}\n🔧 إجراء الإغلاق: ${r.closureAction || "-"}\n📌 حالة الإغلاق: ${r.status}\n🔢 سيريال بديل/مسحوب: ${r.replacementSerial || "-"}`;
 
-      const msg = `*تقرير ${r.reportType || "صيانة"} - فوري* ⚡
+      const msg = `*${r.reportType || "تقرير صيانة"} - فوري* ⚡
 📅 اليوم: ${r.isoDate || r.dateStr} (${r.timeStr})
 📍 القطاع/المركز: ${r.sector} - ${r.center}
 🏪 التاجر: ${r.merchantName} (حساب: ${r.merchantCode})
@@ -1116,8 +1135,8 @@ ${typeDetails}
 
     function updateStats() {
       document.getElementById("statTotal").textContent = visibleReports.length;
-      document.getElementById("statAudit").textContent = visibleReports.filter(r => (r.reportType || "") === "أوديت").length;
-      document.getElementById("statClosure").textContent = visibleReports.filter(r => (r.reportType || "إغلاق طلب الصيانة").includes("إغلاق")).length;
+      document.getElementById("statAudit").textContent = visibleReports.filter(r => (r.reportType || "").includes("أوديت")).length;
+      document.getElementById("statClosure").textContent = visibleReports.filter(r => (r.reportType || "").includes("إغلاق")).length;
       document.getElementById("statMissedVisits").textContent = missedVisits.length;
     }
 
@@ -1138,7 +1157,7 @@ ${typeDetails}
       const canAddFeedback = currentUser && ["admin", "supervisor", "manager"].includes(currentUser.role);
 
       tbody.innerHTML = visibleReports.map(r => {
-        const isAudit = (r.reportType || "") === "أوديت";
+        const isAudit = (r.reportType || "").includes("أوديت");
         const typeSummary = isAudit
           ? `<div class="text-xs text-indigo-950 font-bold">${r.auditResult || r.status || "-"}</div><div class="text-[11px] text-gray-600">${r.auditSerialCheck || ""} ${r.auditNote ? "| " + r.auditNote : ""}</div>`
           : `<div class="text-xs text-emerald-950 font-bold">${r.status || "-"} (${r.faultType || "-"})</div><div class="text-[11px] text-gray-600">${r.closureAction || ""} ${r.replacementSerial ? "| بديل: " + r.replacementSerial : ""}</div>`;
@@ -1151,7 +1170,7 @@ ${typeDetails}
             </td>
             <td class="p-3 whitespace-nowrap">
               <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${isAudit ? "bg-indigo-100 text-indigo-900" : "bg-emerald-100 text-emerald-900"}">
-                ${r.reportType || "إغلاق طلب الصيانة"}
+                ${r.reportType || "-"}
               </span>
             </td>
             <td class="p-3">
@@ -1371,7 +1390,7 @@ ${typeDetails}
       XLSX.writeFile(wb, `الزيارات_التي_لم_تتم.xlsx`);
     }
 
-    // الأدمن يضيف عضو ويحدد دوره أو يغير دور أي عضو قائم
+    // الأدمن يضيف عضو معتمد مباشرة أو يعتمد حساب معلق ويحدد دوره
     document.getElementById("addUserForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (currentUser?.role !== "admin") return;
@@ -1386,7 +1405,8 @@ ${typeDetails}
         name: document.getElementById("newUserName").value.trim(),
         code,
         pin: document.getElementById("newUserPin").value.trim(),
-        role: document.getElementById("newUserRole").value
+        role: document.getElementById("newUserRole").value,
+        approved: true
       };
 
       const nextUsers = [...loadLocalUsers().filter(u => u.code !== code), newUser];
@@ -1398,18 +1418,20 @@ ${typeDetails}
       } catch {}
 
       document.getElementById("addUserForm").reset();
-      alert("✅ تم إضافة العضو وتحديد دوره بنجاح!");
+      alert("✅ تم إضافة الحساب واعتماده وتحديد دوره!");
     });
 
-    async function adminChangeUserRole(code, newRole) {
+    async function adminApproveAndSetRole(code, newRole) {
       if (currentUser?.role !== "admin" || code === ADMIN_ACCOUNT.code) return;
 
-      const nextUsers = loadLocalUsers().map(u => u.code === code ? { ...u, role: newRole } : u);
+      const nextUsers = loadLocalUsers().map(u =>
+        u.code === code ? { ...u, role: newRole, approved: true } : u
+      );
       saveLocalUsers(nextUsers);
       mergeUsersList([]);
 
       try {
-        await db.collection("users").doc(code).update({ role: newRole });
+        await db.collection("users").doc(code).update({ role: newRole, approved: true });
       } catch {}
     }
 
@@ -1417,31 +1439,37 @@ ${typeDetails}
       const tbody = document.getElementById("teamTableBody");
       if (!tbody) return;
 
-      const roleLabel = {
-        admin: "أدمن",
-        manager: "مدير منطقة",
-        supervisor: "مشرف",
-        rep: "مندوب"
-      };
-
       tbody.innerHTML = allUsers.map(u => {
         const isAdminRow = u.code === ADMIN_ACCOUNT.code;
+        const selectId = `roleSelect_${u.code}`;
         return `
           <tr>
             <td class="p-3 font-bold">${u.name}</td>
             <td class="p-3 font-mono text-xs">${u.code}</td>
-            <td class="p-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100">${roleLabel[u.role] || "مندوب"}</span></td>
             <td class="p-3">
-              ${isAdminRow ? `<span class="text-xs text-red-700 font-bold">صلاحية الأدمن الرئيسية</span>` : `
-                <select onchange="adminChangeUserRole('${u.code}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-bold bg-white">
+              ${isAdminRow
+                ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-900">أدمن رئيسي</span>`
+                : u.approved
+                  ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900">معتمد</span>`
+                  : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900">بانتظار الموافقة</span>`
+              }
+            </td>
+            <td class="p-3">
+              ${isAdminRow ? `<span class="text-xs text-red-700 font-bold">تحكم كامل</span>` : `
+                <select id="${selectId}" onchange="adminApproveAndSetRole('${u.code}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-bold bg-white">
                   <option value="rep" ${u.role === "rep" ? "selected" : ""}>مندوب</option>
                   <option value="supervisor" ${u.role === "supervisor" ? "selected" : ""}>مشرف</option>
                   <option value="manager" ${u.role === "manager" ? "selected" : ""}>مدير منطقة</option>
                 </select>
               `}
             </td>
-            <td class="p-3">
+            <td class="p-3 space-x-2 space-x-reverse">
               ${!isAdminRow && currentUser?.role === "admin" ? `
+                ${!u.approved ? `
+                  <button onclick="adminApproveAndSetRole('${u.code}', document.getElementById('${selectId}').value)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
+                    اعتماد
+                  </button>
+                ` : ""}
                 <button onclick="deleteUser('${u.code}')" class="text-red-600 hover:underline text-xs font-bold">حذف</button>
               ` : "-"}
             </td>
@@ -1474,7 +1502,7 @@ ${typeDetails}
       let exportList = getUserScopedPool();
       if (selectedRep !== "ALL") exportList = exportList.filter(r => r.createdByCode === selectedRep);
       if (accountFilter) exportList = exportList.filter(r => (r.merchantCode || "").trim().toLowerCase() === accountFilter);
-      if (selectedType !== "ALL") exportList = exportList.filter(r => (r.reportType || "إغلاق طلب الصيانة") === selectedType);
+      if (selectedType !== "ALL") exportList = exportList.filter(r => (r.reportType || "") === selectedType);
       if (selectedDay) exportList = exportList.filter(r => (r.isoDate || "") === selectedDay);
 
       if (exportList.length === 0) {
@@ -1486,7 +1514,7 @@ ${typeDetails}
         const baseRow = {
           "م": idx + 1,
           "اليوم": r.isoDate || r.dateStr,
-          "نوع التقرير": r.reportType || "إغلاق طلب الصيانة",
+          "نوع التقرير": r.reportType || "-",
           "اسم المندوب": r.createdByName,
           "كود المندوب": r.createdByCode,
           "القطاع": r.sector,
@@ -1498,7 +1526,7 @@ ${typeDetails}
           "السيريال نمبر": r.serialNumber
         };
 
-        if (selectedType === "أوديت") {
+        if (selectedType === "تقرير أوديت") {
           return {
             ...baseRow,
             "نتيجة الأوديت": r.auditResult || r.status || "",
@@ -1509,7 +1537,7 @@ ${typeDetails}
           };
         }
 
-        if (selectedType === "إغلاق طلب الصيانة") {
+        if (selectedType === "تقرير إغلاق طلب الصيانة") {
           return {
             ...baseRow,
             "نوع العطل": r.faultType || "",
