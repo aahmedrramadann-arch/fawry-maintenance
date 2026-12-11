@@ -58,11 +58,11 @@
     };
 
     const STORAGE_KEYS = {
-      session: "fawry_pos_session_v4",
-      users: "fawry_pos_users_v4",
-      reports: "fawry_pos_reports_v4",
-      alerts: "fawry_pos_alerts_v4",
-      feedbacks: "fawry_pos_feedbacks_v4"
+      session: "fawry_pos_session_v5",
+      users: "fawry_pos_users_v5",
+      reports: "fawry_pos_reports_v5",
+      alerts: "fawry_pos_alerts_v5",
+      feedbacks: "fawry_pos_feedbacks_v5"
     };
 
     const SHEET_TYPES = ["fast repair", "courier", "fawry plus", "same day"];
@@ -72,25 +72,25 @@
       "تم ربليس الجهاز",
       "العميل لديه جهاز اخر",
       "لم يتوفر جهاز ربليس لدي المندوب",
-      "الجهاز غير مصنف للربليس"
+      "الجهاز غير مصنف للربليس",
+      "صيانة فورية"
     ];
     const POST_MAINTENANCE_STATUSES = [
+      "تم اصلاح المشكلة وتسليم الجهاز للعميل",
       "تم سفر الجهاز",
-      "الجهاز بدون مشاكل صيانة",
-      "تم إصلاح الجهاز وتسليمه للتاجر",
-      "تحت الفحص والصيانة",
-      "مغلق / التاجر غير متواجد"
+      "مشكلة قطع غيار"
     ];
-    const VISIT_OR_ISSUE_TYPES = [
+    const ISSUE_TYPES = [
       "سوكت",
       "شاشة",
-      "بطارية",
-      "طابعة / رول ورق",
-      "شبكة / اتصال",
-      "كارت / شريحة",
-      "تحديث سيستم",
-      "زيارة أوديت / مطابقة",
-      "أخرى"
+      "مدخل كرت الفيزا والكهرباء",
+      "طابعة",
+      "مجري الماجنتيك",
+      "التاتش",
+      "تمبر",
+      "زرار الباور",
+      "كيباد",
+      "مشكلة اخري"
     ];
 
     let state = {
@@ -109,7 +109,7 @@
       feedbacks: [],
       activeTab: "",
       reportType: "closure",
-      // حقول تقرير إغلاق طلب الصيانة
+      showPreview: false,
       closureForm: {
         merchantAccount: "",
         serialNumber: "",
@@ -121,11 +121,10 @@
         replaceSerial: "",
         otherMerchantAccount: "",
         postMaintenanceStatus: "تم سفر الجهاز",
-        visitOrIssueType: "سوكت",
+        issueType: "سوكت",
         notes: "",
         photos: []
       },
-      // حقول تقرير الأوديت
       auditForm: {
         merchantAccount: "",
         merchantPhone: "",
@@ -135,25 +134,17 @@
         notes: "",
         photos: []
       },
-      // تنبيهات المشرف للمندوب
       alertForm: {
         repId: "",
         merchantAccount: "",
         merchantPhone: "",
         notes: ""
       },
-      // تنبيهات مدير المنطقة للمشرف التابع له
       managerAlertForm: {
         supervisorId: "",
         merchantAccount: "",
         merchantPhone: "",
         notes: ""
-      },
-      // الفيدباك
-      feedbackForm: {
-        supervisorId: "",
-        merchantAccount: "",
-        message: ""
       },
       searchQuery: "",
       filterType: "all",
@@ -215,6 +206,7 @@
 
     function setAuthenticatedUser(user, resetTab = true) {
       state.currentUser = user;
+      state.showPreview = false;
       localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({ id: user.id, code: user.code, pin: user.pin }));
       if (resetTab || !state.activeTab) {
         state.activeTab = getDefaultTabForRole(user.role);
@@ -226,10 +218,6 @@
       if (user.role === "manager" && !state.managerAlertForm.supervisorId) {
         const sups = getSubordinateSupervisors(user.id);
         if (sups.length > 0) state.managerAlertForm.supervisorId = sups[0].id;
-      }
-      if (user.role === "rep" && !state.feedbackForm.supervisorId) {
-        const sup = state.users.find(u => u.id === user.supervisorId);
-        if (sup) state.feedbackForm.supervisorId = sup.id;
       }
     }
 
@@ -491,6 +479,7 @@
       stopCameraStream();
       state.currentUser = null;
       state.activeTab = "";
+      state.showPreview = false;
       localStorage.removeItem(STORAGE_KEYS.session);
       if (msg) alert(msg);
       render();
@@ -642,7 +631,7 @@
       };
     }
 
-    // بناء رسائل الواتساب المنسقة (فصل بيانات الموظف عن بيانات العميل وعن بيانات الجهاز)
+    // بناء رسائل الواتساب المنسقة (بيانات الموظف منفصلة عن بيانات العميل وعن بيانات الجهاز)
     function buildClosureWhatsAppText(rep, f) {
       const photoCount = (f.photos || []).length;
       const lines = [
@@ -675,9 +664,13 @@
         lines.push(`• رقم سيريال جهاز الربليس: ${f.replaceSerial.trim()}`);
       }
 
+      lines.push(`• حالة الجهاز بعد الصيانة: ${f.postMaintenanceStatus}`);
+
+      if (f.postMaintenanceStatus !== "مشكلة قطع غيار") {
+        lines.push(`• نوع العطل: ${f.issueType}`);
+      }
+
       lines.push(
-        `• حالة الجهاز بعد الصيانة: ${f.postMaintenanceStatus}`,
-        `• نوع الزيارة أو العطل: ${f.visitOrIssueType}`,
         `• الملاحظات: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
         `• إرفاق الصور: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
         "=================================="
@@ -709,23 +702,60 @@
       ].join("\n");
     }
 
+    function getCurrentReportDraft() {
+      const rep = state.currentUser;
+      if (!rep || rep.role !== "rep") return null;
+      if (state.reportType === "audit") {
+        const f = state.auditForm;
+        return {
+          text: buildAuditWhatsAppText(rep, f),
+          photos: f.photos || []
+        };
+      }
+      const f = state.closureForm;
+      return {
+        text: buildClosureWhatsAppText(rep, f),
+        photos: f.photos || []
+      };
+    }
+
+    function validateCurrentRepForm() {
+      if (state.reportType === "audit") {
+        const f = state.auditForm;
+        if (!f.merchantAccount.trim() || !f.merchantPhone.trim() || !f.serialNumber.trim()) {
+          alert("يرجى إدخال رقم حساب التاجر، رقم هاتف التاجر، وسريال الجهاز.");
+          return false;
+        }
+        return true;
+      }
+      const f = state.closureForm;
+      if (!f.merchantAccount.trim() || !f.serialNumber.trim() || !f.merchantPhone.trim()) {
+        alert("يرجى إدخال رقم حساب التاجر، رقم سيريال الجهاز، ورقم تليفون التاجر.");
+        return false;
+      }
+      return true;
+    }
+
+    function toggleReportPreview() {
+      if (!validateCurrentRepForm()) return;
+      state.showPreview = !state.showPreview;
+      render();
+    }
+
     function openWhatsAppWithText(text) {
       const encoded = encodeURIComponent(text);
       window.open(`https://wa.me/?text=${encoded}`, "_blank", "noopener,noreferrer");
     }
 
-    async function handleRepReportSubmit(e) {
-      e.preventDefault();
+    async function confirmAndSendRepReport(e) {
+      if (e && e.preventDefault) e.preventDefault();
       const rep = state.currentUser;
       if (!rep || rep.role !== "rep") return;
+      if (!validateCurrentRepForm()) return;
 
       const isAudit = state.reportType === "audit";
       if (!isAudit) {
         const f = state.closureForm;
-        if (!f.merchantAccount.trim() || !f.serialNumber.trim() || !f.merchantPhone.trim()) {
-          alert("يرجى إدخال رقم حساب التاجر، رقم سيريال الجهاز، ورقم تليفون التاجر.");
-          return;
-        }
         const whatsappText = buildClosureWhatsAppText(rep, f);
         const record = {
           id: "rep_" + Date.now(),
@@ -748,7 +778,7 @@
           replaceSerial: f.replaceSerial.trim(),
           otherMerchantAccount: f.otherMerchantAccount.trim(),
           postMaintenanceStatus: f.postMaintenanceStatus,
-          visitOrIssueType: f.visitOrIssueType,
+          issueType: f.postMaintenanceStatus === "مشكلة قطع غيار" ? "لا يوجد (مشكلة قطع غيار)" : f.issueType,
           notes: f.notes.trim(),
           photoCount: (f.photos || []).length,
           whatsappText
@@ -768,19 +798,16 @@
           replaceSerial: "",
           otherMerchantAccount: "",
           postMaintenanceStatus: "تم سفر الجهاز",
-          visitOrIssueType: "سوكت",
+          issueType: "سوكت",
           notes: "",
           photos: []
         };
+        state.showPreview = false;
 
         openWhatsAppWithText(whatsappText);
         render();
       } else {
         const f = state.auditForm;
-        if (!f.merchantAccount.trim() || !f.merchantPhone.trim() || !f.serialNumber.trim()) {
-          alert("يرجى إدخال رقم حساب التاجر، رقم هاتف التاجر، وسريال الجهاز.");
-          return;
-        }
         const whatsappText = buildAuditWhatsAppText(rep, f);
         const record = {
           id: "aud_" + Date.now(),
@@ -815,13 +842,13 @@
           notes: "",
           photos: []
         };
+        state.showPreview = false;
 
         openWhatsAppWithText(whatsappText);
         render();
       }
     }
 
-    // إرسال تنبيه للمندوب من المشرف
     async function handleSupervisorAlertSubmit(e) {
       e.preventDefault();
       const sup = state.currentUser;
@@ -876,7 +903,6 @@
       render();
     }
 
-    // إرسال تنبيه للمشرف التابع من مدير المنطقة (تعامل مدير المنطقة مع المشرفين وليس المناديب)
     async function handleManagerAlertSubmit(e) {
       e.preventDefault();
       const mgr = state.currentUser;
@@ -931,41 +957,6 @@
       render();
     }
 
-    function handleFeedbackSubmit(e) {
-      e.preventDefault();
-      const rep = state.currentUser;
-      if (!rep || rep.role !== "rep") return;
-
-      const msg = (state.feedbackForm.message || "").trim();
-      if (!msg) {
-        alert("يرجى كتابة الفيدباك أولاً.");
-        return;
-      }
-
-      const supId = state.feedbackForm.supervisorId || rep.supervisorId || "";
-      const sup = state.users.find(u => u.id === supId);
-
-      const fb = {
-        id: "fb_" + Date.now(),
-        repId: rep.id,
-        repName: rep.name,
-        repCode: rep.code,
-        supervisorId: supId,
-        supervisorName: sup ? sup.name : "المشرف",
-        merchantAccount: (state.feedbackForm.merchantAccount || "").trim(),
-        message: msg,
-        dateStr: new Date().toLocaleDateString("ar-EG"),
-        createdAt: Date.now()
-      };
-
-      state.feedbacks = [fb, ...state.feedbacks];
-      saveLocalState();
-      state.feedbackForm.merchantAccount = "";
-      state.feedbackForm.message = "";
-      alert("تم تسجيل الفيدباك وإرساله للمشرف.");
-      render();
-    }
-
     function exportReportsToExcel(rows, filename = "تقارير_صيانة_فوري.xlsx") {
       if (!rows || !rows.length) {
         alert("لا توجد تقارير متاحة للتصدير.");
@@ -986,7 +977,7 @@
         "سيريال الربليس": r.replaceSerial || "",
         "رقم الحساب الآخر للعميل": r.otherMerchantAccount || "",
         "حالة الجهاز بعد الصيانة": r.postMaintenanceStatus || "",
-        "نوع الزيارة أو العطل": r.visitOrIssueType || "",
+        "نوع العطل": r.issueType || "",
         "الملاحظات": r.notes || "",
         "عدد الصور": r.photoCount || 0
       }));
@@ -1265,11 +1256,11 @@
     function renderRepPanel() {
       const rep = state.currentUser;
       const isAudit = state.reportType === "audit";
-      const mySupervisors = state.users.filter(u => u.role === "supervisor");
       const myAlerts = getVisibleAlertsForUser(rep);
-      const myFeedbacks = getVisibleFeedbacksForUser(rep);
       const cf = state.closureForm;
       const af = state.auditForm;
+      const hideIssueType = !isAudit && cf.postMaintenanceStatus === "مشكلة قطع غيار";
+      const draft = state.showPreview ? getCurrentReportDraft() : null;
 
       return `
         <div class="space-y-6">
@@ -1292,22 +1283,21 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
                 <h2 class="text-xl font-extrabold text-slate-900">نموذج تقرير المندوب</h2>
-                <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير وأكمل البيانات ثم أرسل عبر واتساب مع إرفاق الصور</p>
+                <p class="text-xs text-slate-500 mt-0.5">اختر نوع التقرير، عاين التقرير قبل الإرسال، ثم أرسله عبر واتساب مع إرفاق الصور</p>
               </div>
-              <!-- زران مستقلان: زر تقرير إغلاق طلب الصيانة وزر تقرير الأوديت -->
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="state.reportType='closure'; render();"
+                <button type="button" onclick="state.reportType='closure'; state.showPreview=false; render();"
                   class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${!isAudit ? 'bg-blue-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
                   تقرير إغلاق طلب الصيانة
                 </button>
-                <button type="button" onclick="state.reportType='audit'; render();"
+                <button type="button" onclick="state.reportType='audit'; state.showPreview=false; render();"
                   class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${isAudit ? 'bg-indigo-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
                   تقرير الأوديت
                 </button>
               </div>
             </div>
 
-            <form onsubmit="handleRepReportSubmit(event)" class="space-y-4">
+            <form onsubmit="confirmAndSendRepReport(event)" class="space-y-4">
               ${!isAudit ? `
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -1398,18 +1388,28 @@
 
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">حالة الجهاز بعد الصيانة</label>
-                    <select onchange="state.closureForm.postMaintenanceStatus = this.value"
+                    <select onchange="state.closureForm.postMaintenanceStatus = this.value; render();"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                       ${POST_MAINTENANCE_STATUSES.map(ps => `<option value="${ps}" ${cf.postMaintenanceStatus === ps ? "selected" : ""}>${ps}</option>`).join("")}
                     </select>
                   </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع الزيارة أو العطل</label>
-                    <select onchange="state.closureForm.visitOrIssueType = this.value"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                      ${VISIT_OR_ISSUE_TYPES.map(vt => `<option value="${vt}" ${cf.visitOrIssueType === vt ? "selected" : ""}>${vt}</option>`).join("")}
-                    </select>
-                  </div>
+
+                  ${!hideIssueType ? `
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع العطل</label>
+                      <select onchange="state.closureForm.issueType = this.value"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                        ${ISSUE_TYPES.map(it => `<option value="${it}" ${cf.issueType === it ? "selected" : ""}>${it}</option>`).join("")}
+                      </select>
+                    </div>
+                  ` : `
+                    <div>
+                      <label class="block text-xs font-bold text-slate-500 mb-1">نوع العطل</label>
+                      <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
+                        تم الاستغناء عن خانة نوع العطل لاختيار (مشكلة قطع غيار)
+                      </div>
+                    </div>
+                  `}
                 </div>
 
                 <div>
@@ -1422,7 +1422,7 @@
 
                 <div class="space-y-2">
                   <label class="block text-xs font-bold text-slate-700">تصوير / إرفاق صورة (إغلاق الطلب أو الجهاز أو الريسيبت)</label>
-                  <div class="flex flex-wrap gap-2">
+                  <div class="flex flex-wrap gap-2 items-center">
                     <button type="button" onclick="openCameraModal('closureForm')"
                       class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">
                       📷 تصوير بالكاميرا مباشرة
@@ -1515,56 +1515,35 @@
                 </div>
               `}
 
-              <button type="submit"
-                class="w-full py-3 rounded-xl ${isAudit ? "bg-indigo-700 hover:bg-indigo-800" : "bg-emerald-600 hover:bg-emerald-700"} text-white font-extrabold transition shadow">
-                حفظ وإرسال عبر واتساب ←
-              </button>
-            </form>
-          </div>
-
-          <div class="glass-card p-6 space-y-4">
-            <h3 class="text-base font-extrabold text-slate-900">إرسال فيدباك للمشرف</h3>
-            <form onsubmit="handleFeedbackSubmit(event)" class="space-y-3">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">المشرف</label>
-                  <select onchange="state.feedbackForm.supervisorId = this.value"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm">
-                    <option value="">-- اختر المشرف --</option>
-                    ${mySupervisors.map(s => `<option value="${s.id}" ${state.feedbackForm.supervisorId === s.id ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">رقم الحساب (اختياري)</label>
-                  <input type="text" value="${escapeHtml(state.feedbackForm.merchantAccount)}"
-                    oninput="state.feedbackForm.merchantAccount = this.value"
-                    placeholder="رقم حساب التاجر"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none" />
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">نص الفيدباك</label>
-                <textarea rows="2" required value="${escapeHtml(state.feedbackForm.message)}"
-                  oninput="state.feedbackForm.message = this.value"
-                  placeholder="اكتب ملاحظتك أو ردك للمشرف..."
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none">${escapeHtml(state.feedbackForm.message)}</textarea>
-              </div>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
-                إرسال الفيدباك
-              </button>
-            </form>
-
-            ${myFeedbacks.length > 0 ? `
-              <div class="pt-3 border-t border-slate-100 space-y-2">
-                <div class="text-xs font-bold text-slate-600">الفيدباك المرسل:</div>
-                ${myFeedbacks.map(f => `
-                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                    <div class="font-bold text-slate-800">${escapeHtml(f.message)}</div>
-                    <div class="text-slate-500">إلى: ${escapeHtml(f.supervisorName)} ${f.merchantAccount ? "• حساب: " + escapeHtml(f.merchantAccount) : ""} • ${escapeHtml(f.dateStr)}</div>
+              ${state.showPreview && draft ? `
+                <div class="p-4 rounded-2xl bg-slate-900 text-slate-100 space-y-3 border border-slate-700">
+                  <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+                    <span class="text-xs font-extrabold text-amber-400">👁️ معاينة التقرير قبل الإرسال على واتساب</span>
+                    <button type="button" onclick="state.showPreview=false; render();"
+                      class="text-xs text-slate-300 hover:text-white font-bold">تعديل البيانات</button>
                   </div>
-                `).join("")}
+                  <pre class="whitespace-pre-wrap text-xs leading-relaxed font-sans text-slate-100">${escapeHtml(draft.text)}</pre>
+                  ${draft.photos.length > 0 ? `
+                    <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
+                      ${draft.photos.map(p => `
+                        <img src="${p.dataUrl}" class="w-16 h-16 rounded-lg object-cover border border-slate-700" />
+                      `).join("")}
+                    </div>
+                  ` : ""}
+                </div>
+              ` : ""}
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <button type="button" onclick="toggleReportPreview()"
+                  class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-sm transition">
+                  ${state.showPreview ? "إخفاء المعاينة" : "👁️ معاينة التقرير قبل الإرسال"}
+                </button>
+                <button type="submit"
+                  class="py-3 px-4 rounded-xl ${isAudit ? "bg-indigo-700 hover:bg-indigo-800" : "bg-emerald-600 hover:bg-emerald-700"} text-white font-extrabold text-sm transition shadow">
+                  حفظ وإرسال عبر واتساب ←
+                </button>
               </div>
-            ` : ""}
+            </form>
           </div>
         </div>
       `;
@@ -1762,7 +1741,6 @@
       `;
     }
 
-    // مدير المنطقة: يتعامل مباشرة مع المشرفين التابعين له (لا يتعامل مباشرة مع المناديب)
     function renderManagerPanel() {
       const mgr = state.currentUser;
       const subordinateSups = getSubordinateSupervisors(mgr.id);
@@ -1828,7 +1806,6 @@
             `}
           </div>
 
-          <!-- إرسال متابعة/تنبيه للمشرف التابع -->
           <div class="glass-card p-6 space-y-4">
             <div>
               <h3 class="text-lg font-extrabold text-slate-900">إرسال جهاز متأخر / لم يتم زيارته للمشرف</h3>
@@ -1883,7 +1860,6 @@
             ` : ""}
           </div>
 
-          <!-- الفيدباك من فرق المشرفين -->
           <div class="glass-card p-6 space-y-3">
             <h3 class="text-lg font-extrabold text-slate-900">الفيدباك الوارد من فرق المشرفين (${visibleFeedbacks.length})</h3>
             ${visibleFeedbacks.length === 0 ? `
@@ -1907,7 +1883,6 @@
             `}
           </div>
 
-          <!-- تقارير فرق المشرفين -->
           <div class="glass-card p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
