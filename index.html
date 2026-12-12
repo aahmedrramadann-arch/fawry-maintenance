@@ -135,24 +135,65 @@
       dismissedAlerts: "fawry_dismissed_alerts_v1"
     };
 
-    const DEVICE_MODELS = ["PAX A930", "PAX S90", "PAX D210", "Verifone VX520", "Ingenico", "أخرى"];
-    const DEVICE_TYPES = ["تأمين ريتيل", "تأمين تجاري", "فوري بلس", "ماكينة عادية", "أخرى"];
-    const SHEET_TYPES = ["same day", "fast repair", "next day", "أوديت", "أخرى"];
+    const DEVICE_MODELS = [
+      "PAX A930",
+      "PAX A960",
+      "NEXGO",
+      "Verifone 520",
+      "Verifone 520c"
+    ];
+
+    const DEVICE_TYPES = [
+      "تأمين ريتيل",
+      "تأمين فيزة",
+      "تمليك شركة",
+      "تمليك تجار",
+      "FMCG"
+    ];
+
+    const SHEET_TYPES = [
+      "same day",
+      "fast repiar",
+      "fawry plus",
+      "courirer"
+    ];
+
     const REPLACE_STATUSES = [
       "تم ربليس الجهاز",
-      "العميل لديه جهاز اخر",
-      "لم يتم الربليس لعدم توفر جهاز",
-      "لم يتم الربليس لرفض التاجر",
-      "لم يتم الربليس"
+      "لم يتوفر جهاز ربليس لدي المندوب",
+      "العميل لديه حساب اخر",
+      "العميل رفض ربليس الجهاز",
+      "الجهاز تمت صيانته فوري"
     ];
+
     const POST_MAINTENANCE_STATUSES = [
-      "تم سفر الجهاز",
-      "تم الإصلاح بالفرع",
-      "مشكلة قطع غيار",
-      "الجهاز يعمل بكفاءة",
-      "يحتاج متابعة"
+      "تم صيانه الجهاز",
+      "الجهاز يعمل بكفاءة ولا يوجد مشكلة",
+      "الجهاز يحتاج قطع غيار فقط",
+      "تم سفر الجهاز"
     ];
-    const ISSUE_TYPES = ["سوكت", "شاشة", "برنتر", "بطارية", "لوحة مفاتيح", "سوفت وير", "أخرى"];
+
+    const ISSUE_TYPES = [
+      "سوفت",
+      "سوكت",
+      "شاشة",
+      "طابعة",
+      "زرار الباور",
+      "شحن وهمي",
+      "دائرة الكهرباء",
+      "مشكلة دعم فني",
+      "مشكلة تخص البيع",
+      "باب طابعة",
+      "كيباد",
+      "تمبر",
+      "سيكورتي",
+      "توب بودي",
+      "مجري الماجنتيك",
+      "مدخل كروت الفيزا والكهرباء",
+      "بطارية",
+      "شاحن",
+      "رول طباعة"
+    ];
 
     function getLocalDayKey(ts = Date.now()) {
       const d = new Date(ts);
@@ -234,14 +275,14 @@
         merchantAccount: "",
         serialNumber: "",
         merchantPhone: "",
-        deviceModel: "PAX A930",
-        departmentType: "تأمين ريتيل",
-        sheetType: "same day",
-        replaceStatus: "تم ربليس الجهاز",
+        deviceModel: DEVICE_MODELS[0],
+        departmentType: DEVICE_TYPES[0],
+        sheetType: SHEET_TYPES[0],
+        replaceStatus: REPLACE_STATUSES[0],
         replaceSerial: "",
         otherMerchantAccount: "",
-        postMaintenanceStatus: "تم سفر الجهاز",
-        issueType: "سوكت",
+        postMaintenanceStatus: POST_MAINTENANCE_STATUSES[0],
+        issueType: ISSUE_TYPES[0],
         notes: "",
         photos: []
       },
@@ -249,21 +290,21 @@
         merchantAccount: "",
         merchantPhone: "",
         serialNumber: "",
-        sheetType: "fast repair",
-        deviceType: "تأمين ريتيل",
+        sheetType: SHEET_TYPES[0],
+        deviceType: DEVICE_TYPES[0],
         notes: "",
         photos: []
       },
       alertForm: {
         repId: "",
-        sheetType: "same day",
+        sheetType: SHEET_TYPES[0],
         merchantAccount: "",
         merchantPhone: "",
         notes: ""
       },
       managerAlertForm: {
         supervisorId: "",
-        sheetType: "same day",
+        sheetType: SHEET_TYPES[0],
         merchantAccount: "",
         merchantPhone: "",
         notes: ""
@@ -779,9 +820,9 @@
       state.autoFilledClosureAccount = "";
       state.closureForm.merchantPhone = "";
       state.closureForm.serialNumber = "";
-      state.closureForm.deviceModel = "PAX A930";
-      state.closureForm.departmentType = "تأمين ريتيل";
-      state.closureForm.sheetType = "same day";
+      state.closureForm.deviceModel = DEVICE_MODELS[0];
+      state.closureForm.departmentType = DEVICE_TYPES[0];
+      state.closureForm.sheetType = SHEET_TYPES[0];
       render();
     }
 
@@ -840,8 +881,8 @@
       state.autoFilledAuditAccount = "";
       state.auditForm.merchantPhone = "";
       state.auditForm.serialNumber = "";
-      state.auditForm.sheetType = "fast repair";
-      state.auditForm.deviceType = "تأمين ريتيل";
+      state.auditForm.sheetType = SHEET_TYPES[0];
+      state.auditForm.deviceType = DEVICE_TYPES[0];
       render();
     }
 
@@ -1287,6 +1328,7 @@
 
     function buildClosureWhatsAppText(rep, f) {
       const photoCount = (f.photos || []).length;
+      const hideIssue = f.postMaintenanceStatus === "الجهاز يعمل بكفاءة ولا يوجد مشكلة";
       const lines = [
         "🟡 *فوري لصيانة الماكينات | تقرير إغلاق طلب الصيانة*",
         "==================================",
@@ -1297,8 +1339,8 @@
         `📞 رقم تليفون التاجر: ${f.merchantPhone}`
       ];
 
-      if (f.replaceStatus === "العميل لديه جهاز اخر" && f.otherMerchantAccount.trim()) {
-        lines.push(`🔄 رقم الحساب الآخر للعميل: ${f.otherMerchantAccount.trim()}`);
+      if (f.replaceStatus === "العميل لديه حساب اخر" && f.otherMerchantAccount.trim()) {
+        lines.push(`🔄 رقم الحساب الآخر للتاجر: ${f.otherMerchantAccount.trim()}`);
       }
 
       lines.push(
@@ -1314,9 +1356,9 @@
         lines.push(`🆕 رقم سيريال جهاز الربليس: ${f.replaceSerial.trim()}`);
       }
 
-      lines.push(`🛠️ حالة الجهاز بعد الصيانة: ${f.postMaintenanceStatus}`);
+      lines.push(`🛠️ حالة الجهاز عند الزيارة: ${f.postMaintenanceStatus}`);
 
-      if (f.postMaintenanceStatus !== "مشكلة قطع غيار" && f.issueType) {
+      if (!hideIssue && f.issueType) {
         lines.push(`⚠️ نوع العطل: ${f.issueType}`);
       }
 
@@ -1342,7 +1384,7 @@
         "----------------------------------",
         `🔢 سريال الجهاز: ${f.serialNumber}`,
         `📋 نوع الشيت: ${f.sheetType}`,
-        `🏷️ نوع الجهاز: ${f.deviceType}`,
+        `🏷️ نوع قسم الجهاز: ${f.deviceType}`,
         `❗ سبب عدم اغلاق طلب الصيانة: ${f.notes && f.notes.trim() ? f.notes.trim() : "لا يوجد"}`,
         `🖼️ الصور المرفقة: ${photoCount ? photoCount + " صورة" : "لا يوجد"}`,
         "=================================="
@@ -1439,6 +1481,7 @@
       if (!isAudit) {
         const f = state.closureForm;
         const photosCopy = [...(f.photos || [])];
+        const hideIssue = f.postMaintenanceStatus === "الجهاز يعمل بكفاءة ولا يوجد مشكلة";
         const whatsappText = buildClosureWhatsAppText(rep, f);
         const record = {
           id: "rep_" + nowTs,
@@ -1463,7 +1506,7 @@
           replaceSerial: f.replaceSerial.trim(),
           otherMerchantAccount: f.otherMerchantAccount.trim(),
           postMaintenanceStatus: f.postMaintenanceStatus,
-          issueType: f.postMaintenanceStatus === "مشكلة قطع غيار" ? "" : f.issueType,
+          issueType: hideIssue ? "" : f.issueType,
           notes: f.notes.trim(),
           photoCount: photosCopy.length,
           photos: photosCopy,
@@ -1478,14 +1521,14 @@
           merchantAccount: "",
           serialNumber: "",
           merchantPhone: "",
-          deviceModel: "PAX A930",
-          departmentType: "تأمين ريتيل",
-          sheetType: "same day",
-          replaceStatus: "تم ربليس الجهاز",
+          deviceModel: DEVICE_MODELS[0],
+          departmentType: DEVICE_TYPES[0],
+          sheetType: SHEET_TYPES[0],
+          replaceStatus: REPLACE_STATUSES[0],
           replaceSerial: "",
           otherMerchantAccount: "",
-          postMaintenanceStatus: "تم سفر الجهاز",
-          issueType: "سوكت",
+          postMaintenanceStatus: POST_MAINTENANCE_STATUSES[0],
+          issueType: ISSUE_TYPES[0],
           notes: "",
           photos: []
         };
@@ -1530,8 +1573,8 @@
           merchantAccount: "",
           merchantPhone: "",
           serialNumber: "",
-          sheetType: "fast repair",
-          deviceType: "تأمين ريتيل",
+          sheetType: SHEET_TYPES[0],
+          deviceType: DEVICE_TYPES[0],
           notes: "",
           photos: []
         };
@@ -1556,10 +1599,10 @@
       }
 
       const acc = (state.alertForm.merchantAccount || "").trim();
+      const sheetType = state.alertForm.sheetType || SHEET_TYPES[0];
       const phone = (state.alertForm.merchantPhone || "").trim();
-      const sheetType = state.alertForm.sheetType || "same day";
-      if (!acc || !phone) {
-        alert("يرجى إدخال رقم الحساب ورقم تليفون التاجر.");
+      if (!acc) {
+        alert("يرجى إدخال رقم الحساب.");
         return;
       }
 
@@ -1592,9 +1635,8 @@
         "----------------------------------",
         `👨‍💼 المندوب: ${targetRep.name}`,
         `🆔 الكود: ${targetRep.code}`,
-        `📋 نوع الشيت: ${sheetType}`,
         `🏪 رقم الحساب: ${acc}`,
-        `📞 رقم تليفون التاجر: ${phone}`
+        `📋 نوع الشيت: ${sheetType}`
       ].join("\n");
 
       state.alertForm.merchantAccount = "";
@@ -1618,10 +1660,10 @@
       }
 
       const acc = (state.managerAlertForm.merchantAccount || "").trim();
+      const sheetType = state.managerAlertForm.sheetType || SHEET_TYPES[0];
       const phone = (state.managerAlertForm.merchantPhone || "").trim();
-      const sheetType = state.managerAlertForm.sheetType || "same day";
-      if (!acc || !phone) {
-        alert("يرجى إدخال رقم الحساب ورقم تليفون التاجر.");
+      if (!acc) {
+        alert("يرجى إدخال رقم الحساب.");
         return;
       }
 
@@ -1654,9 +1696,8 @@
         "----------------------------------",
         `👨‍💼 المشرف: ${targetSup.name}`,
         `🆔 الكود: ${targetSup.code}`,
-        `📋 نوع الشيت: ${sheetType}`,
         `🏪 رقم الحساب: ${acc}`,
-        `📞 رقم تليفون التاجر: ${phone}`
+        `📋 نوع الشيت: ${sheetType}`
       ].join("\n");
 
       state.managerAlertForm.merchantAccount = "";
@@ -1701,7 +1742,7 @@
                     <div>
                       <div class="font-extrabold text-slate-900">${targetLabel}</div>
                       <div class="text-slate-700 mt-1">
-                        شيت: <strong>${escapeHtml(a.sheetType || "")}</strong> • حساب: <strong class="text-blue-900">${escapeHtml(a.merchantAccount || "")}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone || "")}</strong>
+                        رقم الحساب: <strong class="text-blue-900">${escapeHtml(a.merchantAccount || "")}</strong> • نوع الشيت: <strong>${escapeHtml(a.sheetType || "")}</strong>${a.merchantPhone ? ` • هاتف: <strong>${escapeHtml(a.merchantPhone)}</strong>` : ""}
                       </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -1778,12 +1819,12 @@
         "رقم تليفون التاجر": r.merchantPhone || "",
         "سيريال الجهاز": r.serialNumber || "",
         "نوع الشيت": r.sheetType || "",
-        "نوع الجهاز / القسم": r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""),
+        "نوع قسم الجهاز": r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""),
         "موديل الجهاز": r.deviceModel || "",
         "حالة الربليس": r.replaceStatus || "",
         "سيريال الربليس": r.replaceSerial || "",
-        "رقم الحساب الآخر": r.otherMerchantAccount || "",
-        "حالة الجهاز بعد الصيانة": r.postMaintenanceStatus || "",
+        "رقم الحساب الآخر للتاجر": r.otherMerchantAccount || "",
+        "حالة الجهاز عند الزيارة": r.postMaintenanceStatus || "",
         "نوع العطل": r.issueType || "",
         "الملاحظات / سبب عدم الإغلاق": r.notes || "",
         "عدد الصور": (r.photos && r.photos.length) || r.photoCount || 0
@@ -1793,7 +1834,7 @@
       const colWidths = [
         { wch: 15 }, { wch: 12 }, { wch: 24 }, { wch: 22 }, { wch: 16 },
         { wch: 22 }, { wch: 20 }, { wch: 20 }, { wch: 16 }, { wch: 20 },
-        { wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 22 }, { wch: 34 },
+        { wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 24 }, { wch: 34 },
         { wch: 22 }, { wch: 34 }, { wch: 12 }
       ];
       ws["!cols"] = colWidths;
@@ -2203,9 +2244,9 @@
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[145px] whitespace-nowrap">رقم التليفون</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">السيريال</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[130px] whitespace-nowrap">نوع الشيت</th>
-                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">القسم / الجهاز</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[150px] whitespace-nowrap">نوع قسم الجهاز</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[190px] whitespace-nowrap">حالة الربليس</th>
-                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[210px] whitespace-nowrap">بعد الصيانة</th>
+                <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[210px] whitespace-nowrap">حالة الجهاز عند الزيارة</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[140px] whitespace-nowrap">نوع العطل</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[215px] whitespace-nowrap">الملاحظات / سبب عدم الإغلاق</th>
                 <th class="py-3.5 px-4 border-b border-l border-blue-900 min-w-[165px] whitespace-nowrap">الصور</th>
@@ -2340,17 +2381,17 @@
             <div><span class="text-slate-500">المندوب:</span> <strong>${escapeHtml(r.repName || "")} (${escapeHtml(r.repCode || "")})</strong></div>
             ${opts.showSupervisor ? `<div><span class="text-slate-500">المشرف التابع:</span> <strong>${escapeHtml(supObj ? supObj.name : "")}</strong></div>` : ""}
             <div><span class="text-slate-500">تليفون التاجر:</span> <strong>${escapeHtml(r.merchantPhone || "")}</strong></div>
-            <div><span class="text-slate-500">نوع الجهاز / القسم:</span> <strong>${escapeHtml(r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""))}</strong></div>
+            <div><span class="text-slate-500">نوع قسم الجهاز:</span> <strong>${escapeHtml(r.type === "audit" ? (r.deviceType || "") : (r.departmentType || ""))}</strong></div>
             ${r.type !== "audit" ? `
               <div><span class="text-slate-500">الموديل:</span> <strong>${escapeHtml(r.deviceModel || "")}</strong></div>
               <div><span class="text-slate-500">حالة الربليس:</span> <strong>${escapeHtml(r.replaceStatus || "")}</strong></div>
-              <div><span class="text-slate-500">بعد الصيانة:</span> <strong>${escapeHtml(r.postMaintenanceStatus || "")}</strong></div>
+              <div><span class="text-slate-500">حالة الجهاز عند الزيارة:</span> <strong>${escapeHtml(r.postMaintenanceStatus || "")}</strong></div>
               ${r.issueType ? `<div><span class="text-slate-500">نوع العطل:</span> <strong>${escapeHtml(r.issueType)}</strong></div>` : ""}
             ` : ""}
           </div>
 
-          ${r.replaceSerial ? `<div class="text-xs text-blue-900">سيريال جهاز الربليس: <strong>${escapeHtml(r.replaceSerial)}</strong></div>` : ""}
-          ${r.otherMerchantAccount ? `<div class="text-xs text-blue-900">رقم الحساب الآخر للعميل: <strong>${escapeHtml(r.otherMerchantAccount)}</strong></div>` : ""}
+          ${r.replaceSerial ? `<div class="text-xs text-blue-900">رقم سيريال جهاز الربليس: <strong>${escapeHtml(r.replaceSerial)}</strong></div>` : ""}
+          ${r.otherMerchantAccount ? `<div class="text-xs text-blue-900">رقم الحساب الآخر للتاجر: <strong>${escapeHtml(r.otherMerchantAccount)}</strong></div>` : ""}
           ${r.notes ? `
             <div class="text-xs text-slate-800 bg-white p-2.5 rounded-xl border border-slate-200">
               <strong>${r.type === "audit" ? "سبب عدم اغلاق طلب الصيانة:" : "ملاحظات:"}</strong> ${escapeHtml(r.notes)}
@@ -2411,7 +2452,7 @@
       const myHistory = getVisibleReportsForUser(rep);
       const cf = state.closureForm;
       const af = state.auditForm;
-      const hideIssueType = !isAudit && cf.postMaintenanceStatus === "مشكلة قطع غيار";
+      const hideIssueType = !isAudit && cf.postMaintenanceStatus === "الجهاز يعمل بكفاءة ولا يوجد مشكلة";
       const draft = state.showPreview ? getCurrentReportDraft() : null;
 
       return `
@@ -2456,8 +2497,8 @@
                       ${activeAlerts.map(a => `
                         <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm space-y-1">
                           <div class="font-bold text-slate-900">رقم الحساب: <span class="text-blue-800">${escapeHtml(a.merchantAccount)}</span></div>
-                          <div class="text-slate-700">رقم تليفون التاجر: <span class="font-bold">${escapeHtml(a.merchantPhone)}</span></div>
                           ${a.sheetType ? `<div class="text-xs text-slate-700">نوع الشيت: <strong>${escapeHtml(a.sheetType)}</strong></div>` : ""}
+                          ${a.merchantPhone ? `<div class="text-slate-700 text-xs">رقم تليفون التاجر: <span class="font-bold">${escapeHtml(a.merchantPhone)}</span></div>` : ""}
                           <div class="text-[11px] text-slate-500">من: ${escapeHtml(a.senderName)} • ${escapeHtml(a.dateStr)}</div>
                         </div>
                       `).join("")}
@@ -2597,12 +2638,12 @@
                           placeholder="أدخل رقم سيريال جهاز الربليس"
                           class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
                       </div>
-                    ` : cf.replaceStatus === "العميل لديه جهاز اخر" ? `
+                    ` : cf.replaceStatus === "العميل لديه حساب اخر" ? `
                       <div>
-                        <label class="block text-xs font-bold text-blue-800 mb-1">رقم الحساب الآخر للعميل *</label>
+                        <label class="block text-xs font-bold text-blue-800 mb-1">رقم الحساب الآخر للتاجر *</label>
                         <input type="text" value="${escapeHtml(cf.otherMerchantAccount)}"
                           oninput="state.closureForm.otherMerchantAccount = this.value"
-                          placeholder="أدخل رقم الحساب الآخر للعميل"
+                          placeholder="أدخل رقم الحساب الآخر للتاجر"
                           class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
                       </div>
                     ` : `
@@ -2615,7 +2656,7 @@
                     `}
 
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1">حالة الجهاز بعد الصيانة</label>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">حالة الجهاز عند الزيارة</label>
                       <select onchange="state.closureForm.postMaintenanceStatus = this.value; render();"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                         ${POST_MAINTENANCE_STATUSES.map(ps => `<option value="${ps}" ${cf.postMaintenanceStatus === ps ? "selected" : ""}>${ps}</option>`).join("")}
@@ -2634,7 +2675,7 @@
                       <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">نوع العطل</label>
                         <div class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
-                          تم الاستغناء عن خانة نوع العطل لاختيار مشكلة قطع غيار
+                          تم إلغاء قائمة نوع العطل لاختيار «الجهاز يعمل بكفاءة ولا يوجد مشكلة»
                         </div>
                       </div>
                     `}
@@ -2712,7 +2753,7 @@
                       </select>
                     </div>
                     <div class="md:col-span-2">
-                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع الجهاز</label>
+                      <label class="block text-xs font-bold text-slate-700 mb-1">نوع قسم الجهاز</label>
                       <select onchange="state.auditForm.deviceType = this.value"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                         ${DEVICE_TYPES.map(dt => `<option value="${dt}" ${af.deviceType === dt ? "selected" : ""}>${dt}</option>`).join("")}
@@ -2890,22 +2931,15 @@
           <div class="glass-card p-6 space-y-4">
             <div>
               <h3 class="text-lg font-extrabold text-slate-900">إرسال جهاز متأخر / لم يتم زيارته للمندوب</h3>
-              <p class="text-xs text-slate-500">حدد المندوب ونوع الشيت وأدخل رقم الحساب ورقم تليفون التاجر</p>
+              <p class="text-xs text-slate-500">حدد المندوب وأدخل رقم الحساب واختر نوع الشيت</p>
             </div>
-            <form onsubmit="handleSupervisorAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <form onsubmit="handleSupervisorAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">تحديد المندوب *</label>
                 <select onchange="state.alertForm.repId = this.value"
                   class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                   ${teamReps.length === 0 ? `<option value="">لا يوجد مناديب تابعون</option>` : ""}
                   ${teamReps.map(r => `<option value="${r.id}" ${selectedRepId === r.id ? "selected" : ""}>${escapeHtml(r.name)} (${escapeHtml(r.code)})</option>`).join("")}
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
-                <select onchange="state.alertForm.sheetType = this.value"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                  ${SHEET_TYPES.map(st => `<option value="${st}" ${state.alertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
               </div>
               <div>
@@ -2916,11 +2950,11 @@
                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
-                <input type="text" required value="${escapeHtml(state.alertForm.merchantPhone)}"
-                  oninput="state.alertForm.merchantPhone = this.value"
-                  placeholder="01xxxxxxxxx"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
+                <select onchange="state.alertForm.sheetType = this.value"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                  ${SHEET_TYPES.map(st => `<option value="${st}" ${state.alertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
               </div>
               <div>
                 <button type="submit"
@@ -3071,22 +3105,15 @@
           <div class="glass-card p-6 space-y-4">
             <div>
               <h3 class="text-lg font-extrabold text-slate-900">إرسال تنبيه للمشرف عن جهاز غير مزار من المندوب</h3>
-              <p class="text-xs text-slate-500">حدد المشرف التابع ونوع الشيت وأدخل رقم الحساب ورقم تليفون التاجر</p>
+              <p class="text-xs text-slate-500">حدد المشرف التابع وأدخل رقم الحساب واختر نوع الشيت</p>
             </div>
-            <form onsubmit="handleManagerAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <form onsubmit="handleManagerAlertSubmit(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">تحديد المشرف *</label>
                 <select onchange="state.managerAlertForm.supervisorId = this.value"
                   class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                   ${subordinateSups.length === 0 ? `<option value="">لا يوجد مشرفون تابعون</option>` : ""}
                   ${subordinateSups.map(s => `<option value="${s.id}" ${selectedSupId === s.id ? "selected" : ""}>${escapeHtml(s.name)} (${escapeHtml(s.code)})</option>`).join("")}
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
-                <select onchange="state.managerAlertForm.sheetType = this.value"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-                  ${SHEET_TYPES.map(st => `<option value="${st}" ${state.managerAlertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
               </div>
               <div>
@@ -3097,11 +3124,11 @@
                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
-                <input type="text" required value="${escapeHtml(state.managerAlertForm.merchantPhone)}"
-                  oninput="state.managerAlertForm.merchantPhone = this.value"
-                  placeholder="01xxxxxxxxx"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
+                <select onchange="state.managerAlertForm.sheetType = this.value"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                  ${SHEET_TYPES.map(st => `<option value="${st}" ${state.managerAlertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
               </div>
               <div>
                 <button type="submit"
