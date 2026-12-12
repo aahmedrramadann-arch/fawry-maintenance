@@ -39,11 +39,11 @@
       gap: 36px;
       padding: 24px;
       transform: rotate(-18deg);
-      opacity: 0.09;
+      opacity: 0.12;
     }
 
     .fawry-watermark-layer--auth {
-      opacity: 0.14;
+      opacity: 0.16;
     }
 
     .fawry-watermark-cell {
@@ -65,6 +65,7 @@
       background: #ffffff;
       border-radius: 12px;
       padding: 4px;
+      border: 1px solid #e2e8f0;
     }
   </style>
 
@@ -288,7 +289,7 @@
 
     function getFawryFallbackSvg(sizeClass = "w-11 h-11") {
       return `
-        <svg viewBox="0 0 120 64" class="${sizeClass} shrink-0 rounded-xl shadow bg-white p-1" aria-label="شعار فوري">
+        <svg viewBox="0 0 120 64" class="${sizeClass} shrink-0 rounded-xl shadow bg-white p-1 border border-slate-200" aria-label="شعار فوري Fawry">
           <rect width="120" height="64" rx="12" fill="#ffffff"/>
           <text x="60" y="34" text-anchor="middle" font-family="Cairo, sans-serif" font-size="25" font-weight="800" fill="#172554">فوري</text>
           <rect x="20" y="42" width="80" height="5" rx="2.5" fill="#facc15"/>
@@ -301,8 +302,8 @@
       return `
         <img
           src="${FAWRY_OFFICIAL_LOGO_URL}"
-          alt="شعار فوري"
-          class="${sizeClass} fawry-brand-img shrink-0 shadow"
+          alt="شعار فوري Fawry"
+          class="${sizeClass} fawry-brand-img shrink-0 shadow-sm"
           onerror="this.outerHTML = getFawryFallbackSvg('${sizeClass}');"
         />
       `;
@@ -314,7 +315,7 @@
           <img
             src="${FAWRY_OFFICIAL_LOGO_URL}"
             alt=""
-            class="w-16 h-16 rounded-xl object-contain bg-white/90 p-1.5 shadow-sm"
+            class="w-16 h-16 rounded-xl object-contain bg-white/95 p-1.5 shadow-sm border border-slate-200"
             onerror="this.style.display='none';"
           />
           <span class="text-sm font-extrabold tracking-wide text-slate-900">فوري • Fawry</span>
@@ -336,8 +337,8 @@
 
     function renderCopyrightFooter(isDark = false) {
       return `
-        <footer class="fawry-content-layer py-3 px-4 text-center text-xs font-bold ${isDark ? "text-slate-300" : "text-slate-600"}">
-          نظام صيانة ومتابعة فوري • جميع الحقوق محفوظة
+        <footer class="fawry-content-layer py-3.5 px-4 text-center text-xs font-bold leading-relaxed ${isDark ? "text-slate-300" : "text-slate-700"}">
+          © 2026 نظام صيانة ومتابعة فوري • تصميم وتطوير وحقوق الملكية للنظام: <strong>أحمد رمضان</strong> (رقم وظيفي: <strong>24503</strong>) — جميع الحقوق محفوظة
         </footer>
       `;
     }
@@ -1924,9 +1925,9 @@
             <div class="w-full max-w-md bg-white/95 rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
               <div class="text-center space-y-2">
                 <div class="flex justify-center">
-                  ${getFawryLogoSvg("w-20 h-20")}
+                  ${getFawryLogoSvg("w-24 h-24")}
                 </div>
-                <div class="text-xs font-extrabold tracking-wide text-amber-600">Fawry | شركة فوري</div>
+                <div class="text-xs font-extrabold tracking-wide text-amber-600">فوري • Fawry</div>
                 <h1 class="text-2xl font-extrabold text-slate-900">نظام صيانة ومتابعة فوري</h1>
                 <p class="text-xs text-slate-500">تسجيل الدخول أو إنشاء حساب بانتظار اعتماد الإدارة</p>
                 <button type="button" onclick="installPwaApp()"
@@ -3144,11 +3145,11 @@
           <header class="fawry-content-layer bg-blue-950 text-white px-4 py-3.5 shadow-md">
             <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                ${getFawryLogoSvg("w-12 h-12")}
+                ${getFawryLogoSvg("w-14 h-14")}
                 <div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-extrabold text-sm md:text-base">نظام صيانة ومتابعة فوري</span>
-                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-white/10 text-amber-300">Fawry</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/30">فوري • Fawry</span>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950">${roleLabel(u.role)}</span>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${state.cloudConnected ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700 text-slate-300"}">
                       ${state.cloudConnected ? "متصل بالسحابة" : "وضع محلي"}
