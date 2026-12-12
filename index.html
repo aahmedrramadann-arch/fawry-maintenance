@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>نظام صيانة ومتابعة فوري</title>
+  <title>نظام صيانة ومتابعة — أحمد رمضان</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -26,7 +26,7 @@
       box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
     }
 
-    .fawry-watermark-layer {
+    .brand-watermark-layer {
       position: fixed;
       inset: -25%;
       width: 150%;
@@ -39,14 +39,14 @@
       gap: 36px;
       padding: 24px;
       transform: rotate(-18deg);
-      opacity: 0.12;
+      opacity: 0.1;
     }
 
-    .fawry-watermark-layer--auth {
-      opacity: 0.16;
+    .brand-watermark-layer--auth {
+      opacity: 0.14;
     }
 
-    .fawry-watermark-cell {
+    .brand-watermark-cell {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -55,17 +55,9 @@
       text-align: center;
     }
 
-    .fawry-content-layer {
+    .brand-content-layer {
       position: relative;
       z-index: 1;
-    }
-
-    .fawry-brand-img {
-      object-fit: contain;
-      background: #ffffff;
-      border-radius: 12px;
-      padding: 4px;
-      border: 1px solid #e2e8f0;
     }
   </style>
 
@@ -115,11 +107,9 @@
   <div id="app"></div>
 
   <script>
-    const FAWRY_OFFICIAL_LOGO_URL = "https://media.almalnews.com/2025/12/46010/large/%D9%81%D9%88%D8%B1%D9%8A.jpg";
-
     const MASTER_ADMIN = {
       id: "master_admin",
-      name: "الإدارة العامة لفوري",
+      name: "الإدارة العامة",
       code: "fawry",
       pin: "123456",
       role: "admin",
@@ -330,38 +320,42 @@
       }
     };
 
-    function getFawryFallbackSvg(sizeClass = "w-11 h-11") {
-      return `
-        <svg viewBox="0 0 120 64" class="${sizeClass} shrink-0 rounded-xl shadow bg-white p-1 border border-slate-200" aria-label="شعار فوري Fawry">
-          <rect width="120" height="64" rx="12" fill="#ffffff"/>
-          <text x="60" y="34" text-anchor="middle" font-family="Cairo, sans-serif" font-size="25" font-weight="800" fill="#172554">فوري</text>
-          <rect x="20" y="42" width="80" height="5" rx="2.5" fill="#facc15"/>
-          <circle cx="96" cy="18" r="5" fill="#eab308"/>
+    function getCustomLogoDataUrl() {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="arGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#172554"/>
+              <stop offset="100%" stop-color="#1d4ed8"/>
+            </linearGradient>
+          </defs>
+          <rect width="200" height="200" rx="44" fill="url(#arGrad)"/>
+          <circle cx="100" cy="82" r="44" fill="none" stroke="#facc15" stroke-width="5"/>
+          <text x="100" y="96" text-anchor="middle" font-family="Cairo, sans-serif" font-size="38" font-weight="800" fill="#ffffff">AR</text>
+          <text x="100" y="156" text-anchor="middle" font-family="Cairo, sans-serif" font-size="24" font-weight="800" fill="#facc15">أحمد رمضان</text>
         </svg>
-      `;
+      `.trim();
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     }
 
-    function getFawryLogoSvg(sizeClass = "w-11 h-11") {
+    function getBrandLogoSvg(sizeClass = "w-14 h-14") {
       return `
-        <img
-          src="${FAWRY_OFFICIAL_LOGO_URL}"
-          alt="شعار فوري Fawry"
-          class="${sizeClass} fawry-brand-img shrink-0 shadow-sm"
-          onerror="this.outerHTML = getFawryFallbackSvg('${sizeClass}');"
-        />
+        <svg viewBox="0 0 180 120" class="${sizeClass} shrink-0 rounded-2xl shadow-md bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-900 p-2 border border-amber-400/50" aria-label="لوجو أحمد رمضان">
+          <rect x="6" y="6" width="168" height="108" rx="18" fill="none" stroke="#facc15" stroke-width="2.5" opacity="0.85"/>
+          <circle cx="90" cy="44" r="24" fill="#ffffff" fill-opacity="0.12" stroke="#facc15" stroke-width="2"/>
+          <text x="90" y="52" text-anchor="middle" font-family="Cairo, sans-serif" font-size="22" font-weight="800" fill="#facc15">AR</text>
+          <text x="90" y="92" text-anchor="middle" font-family="Cairo, sans-serif" font-size="22" font-weight="800" fill="#ffffff">أحمد رمضان</text>
+        </svg>
       `;
     }
 
     function renderWatermarkItem() {
       return `
-        <div class="fawry-watermark-cell">
-          <img
-            src="${FAWRY_OFFICIAL_LOGO_URL}"
-            alt=""
-            class="w-16 h-16 rounded-xl object-contain bg-white/95 p-1.5 shadow-sm border border-slate-200"
-            onerror="this.style.display='none';"
-          />
-          <span class="text-sm font-extrabold tracking-wide text-slate-900">فوري • Fawry</span>
+        <div class="brand-watermark-cell">
+          <div class="w-16 h-16 rounded-2xl bg-white/95 border border-slate-300 shadow-sm flex flex-col items-center justify-center px-1">
+            <span class="text-sm font-extrabold text-blue-950 leading-tight">أحمد رمضان</span>
+            <span class="text-[10px] font-bold text-amber-600">AR</span>
+          </div>
         </div>
       `;
     }
@@ -370,7 +364,7 @@
       const cells = Array.from({ length: 48 }, () => renderWatermarkItem()).join("");
       return `
         <div
-          class="fawry-watermark-layer ${isAuth ? "fawry-watermark-layer--auth" : ""}"
+          class="brand-watermark-layer ${isAuth ? "brand-watermark-layer--auth" : ""}"
           aria-hidden="true"
         >
           ${cells}
@@ -380,8 +374,8 @@
 
     function renderCopyrightFooter(isDark = false) {
       return `
-        <footer class="fawry-content-layer py-3.5 px-4 text-center text-xs font-bold leading-relaxed ${isDark ? "text-slate-300" : "text-slate-700"}">
-          © 2026 نظام صيانة ومتابعة فوري • تصميم وتطوير وحقوق الملكية للنظام: <strong>أحمد رمضان</strong> (رقم وظيفي: <strong>24503</strong>) — جميع الحقوق محفوظة
+        <footer class="brand-content-layer py-3.5 px-4 text-center text-xs font-bold leading-relaxed ${isDark ? "text-slate-300" : "text-slate-700"}">
+          © 2026 نظام صيانة ومتابعة — أحمد رمضان • تصميم وتطوير وحقوق الملكية للنظام: <strong>أحمد رمضان</strong> (رقم وظيفي: <strong>24503</strong>) — جميع الحقوق محفوظة
         </footer>
       `;
     }
@@ -437,18 +431,19 @@
 
     function setupPwaManifestAndServiceWorker() {
       try {
+        const iconUrl = getCustomLogoDataUrl();
         const manifest = {
-          name: "نظام صيانة ومتابعة فوري",
-          short_name: "فوري صيانة",
+          name: "نظام صيانة ومتابعة — أحمد رمضان",
+          short_name: "أحمد رمضان",
           start_url: ".",
           display: "standalone",
           background_color: "#0f172a",
           theme_color: "#172554",
           icons: [
             {
-              src: FAWRY_OFFICIAL_LOGO_URL,
+              src: iconUrl,
               sizes: "192x192",
-              type: "image/jpeg"
+              type: "image/svg+xml"
             }
           ]
         };
@@ -1330,7 +1325,7 @@
       const photoCount = (f.photos || []).length;
       const hideIssue = f.postMaintenanceStatus === "الجهاز يعمل بكفاءة ولا يوجد مشكلة";
       const lines = [
-        "🟡 *فوري لصيانة الماكينات | تقرير إغلاق طلب الصيانة*",
+        "🟡 *تقرير إغلاق طلب الصيانة | أحمد رمضان*",
         "==================================",
         `👨‍💼 اسم الموظف بالكامل: ${rep.name}`,
         `🆔 الرقم الوظيفي (HR ID): ${rep.code}`,
@@ -1374,7 +1369,7 @@
     function buildAuditWhatsAppText(rep, f) {
       const photoCount = (f.photos || []).length;
       return [
-        "🔵 *فوري لصيانة الماكينات | تقرير أوديت*",
+        "🔵 *تقرير أوديت | أحمد رمضان*",
         "==================================",
         `👨‍💼 اسم الموظف بالكامل: ${rep.name}`,
         `🆔 الرقم الوظيفي (HR ID): ${rep.code}`,
@@ -1804,7 +1799,7 @@
       );
     }
 
-    function exportReportsToExcel(rows, filename = "تقارير_صيانة_فوري.xlsx") {
+    function exportReportsToExcel(rows, filename = "تقارير_صيانة_أحمد_رمضان.xlsx") {
       if (!rows || !rows.length) {
         alert("لا توجد تقارير متاحة للتصدير في هذا العرض.");
         return;
@@ -1996,14 +1991,14 @@
       return `
         <div class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 relative">
           ${renderPageLogoBackground(true)}
-          <div class="fawry-content-layer flex-1 flex items-center justify-center p-4">
+          <div class="brand-content-layer flex-1 flex items-center justify-center p-4">
             <div class="w-full max-w-md bg-white/95 rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
               <div class="text-center space-y-2">
                 <div class="flex justify-center">
-                  ${getFawryLogoSvg("w-24 h-24")}
+                  ${getBrandLogoSvg("w-28 h-20")}
                 </div>
-                <div class="text-xs font-extrabold tracking-wide text-amber-600">فوري • Fawry</div>
-                <h1 class="text-2xl font-extrabold text-slate-900">نظام صيانة ومتابعة فوري</h1>
+                <div class="text-xs font-extrabold tracking-wide text-amber-600">أحمد رمضان • AR</div>
+                <h1 class="text-2xl font-extrabold text-slate-900">نظام صيانة ومتابعة — أحمد رمضان</h1>
                 <p class="text-xs text-slate-500">تسجيل الدخول أو إنشاء حساب بانتظار اعتماد الإدارة</p>
                 <button type="button" onclick="installPwaApp()"
                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
@@ -2952,7 +2947,7 @@
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
                 <select onchange="state.alertForm.sheetType = this.value"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                   ${SHEET_TYPES.map(st => `<option value="${st}" ${state.alertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
               </div>
@@ -2993,11 +2988,11 @@
                 <p class="text-xs text-slate-500">جدول منسق بعناوين مثبتة لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="exportReportsToExcel(getLeaderActiveReports(getVisibleReportsForUser(state.currentUser)), 'تقارير_اليوم_فوري.xlsx')"
+                <button type="button" onclick="exportReportsToExcel(getLeaderActiveReports(getVisibleReportsForUser(state.currentUser)), 'تقارير_اليوم_أحمد_رمضان.xlsx')"
                   class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
                   ⬇ تصدير المعروض إكسيل
                 </button>
-                <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser), 'كل_التقارير_فوري.xlsx')"
+                <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser), 'كل_التقارير_أحمد_رمضان.xlsx')"
                   class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
                   ⬇ تصدير كل الأيام إكسيل
                 </button>
@@ -3126,7 +3121,7 @@
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">نوع الشيت *</label>
                 <select onchange="state.managerAlertForm.sheetType = this.value"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
                   ${SHEET_TYPES.map(st => `<option value="${st}" ${state.managerAlertForm.sheetType === st ? "selected" : ""}>${st}</option>`).join("")}
                 </select>
               </div>
@@ -3170,11 +3165,11 @@
                 <p class="text-xs text-slate-500">جدول منسق بعناوين مثبتة لعرض كامل التقارير والصور المرفقة ومعاينة تنسيق الواتساب</p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="exportReportsToExcel(getLeaderActiveReports(getVisibleReportsForUser(state.currentUser)), 'تقارير_اليوم_فوري.xlsx')"
+                <button type="button" onclick="exportReportsToExcel(getLeaderActiveReports(getVisibleReportsForUser(state.currentUser)), 'تقارير_اليوم_أحمد_رمضان.xlsx')"
                   class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition">
                   ⬇ تصدير المعروض إكسيل
                 </button>
-                <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser), 'كل_التقارير_فوري.xlsx')"
+                <button type="button" onclick="exportReportsToExcel(getVisibleReportsForUser(state.currentUser), 'كل_التقارير_أحمد_رمضان.xlsx')"
                   class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
                   ⬇ تصدير كل الأيام إكسيل
                 </button>
@@ -3209,14 +3204,14 @@
       return `
         <div class="min-h-screen flex flex-col relative">
           ${renderPageLogoBackground(false)}
-          <header class="fawry-content-layer bg-blue-950 text-white px-4 py-3.5 shadow-md">
+          <header class="brand-content-layer bg-blue-950 text-white px-4 py-3.5 shadow-md">
             <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                ${getFawryLogoSvg("w-14 h-14")}
+                ${getBrandLogoSvg("w-16 h-12")}
                 <div>
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-extrabold text-sm md:text-base">نظام صيانة ومتابعة فوري</span>
-                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/30">فوري • Fawry</span>
+                    <span class="font-extrabold text-sm md:text-base">نظام صيانة ومتابعة — أحمد رمضان</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/30">أحمد رمضان • AR</span>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950">${roleLabel(u.role)}</span>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${state.cloudConnected ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700 text-slate-300"}">
                       ${state.cloudConnected ? "متصل بالسحابة" : "وضع محلي"}
@@ -3243,7 +3238,7 @@
             </div>
           </header>
 
-          <main class="fawry-content-layer flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
+          <main class="brand-content-layer flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
             ${isAdmin ? renderAdminPanel() : (isRep ? renderRepPanel() : (isManager ? renderManagerPanel() : renderSupervisorPanel()))}
           </main>
           ${renderCopyrightFooter(false)}
