@@ -3,99 +3,154 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="صيانة فوري" />
   <title>نظام صيانة ومتابعة فوري</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore, collection, doc, setDoc, getDocs, updateDoc, deleteDoc, onSnapshot
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyCkRClcGhplmYVXB2F5rXUXJ9-OrL2UwW",
-      authDomain: "fawry-maintenance-82ae4.firebaseapp.com",
-      projectId: "fawry-maintenance-82ae4",
-      storageBucket: "fawry-maintenance-82ae4.firebasestorage.app",
-      messagingSenderId: "729977657773",
-      appId: "1:729977657773:web:a823cb25cc52344c26e924"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    window.__FAWRY_CLOUD__ = { db, collection, doc, setDoc, getDocs, updateDoc, deleteDoc, onSnapshot };
-  </script>
   <style>
     body {
       font-family: 'Cairo', sans-serif;
       background-color: #f1f5f9;
       color: #0f172a;
+      margin: 0;
+      overflow-x: hidden;
     }
+
     .glass-card {
-      background: #ffffff;
+      background: rgba(255, 255, 255, 0.96);
       border: 1px solid #e2e8f0;
-      border-radius: 1rem;
-      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+      border-radius: 1.25rem;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
+    }
+
+    .fawry-watermark-layer {
+      position: fixed;
+      inset: -25%;
+      width: 150%;
+      height: 150%;
+      z-index: 0;
+      pointer-events: none;
+      user-select: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 36px;
+      padding: 24px;
+      transform: rotate(-18deg);
+      opacity: 0.09;
+    }
+
+    .fawry-watermark-layer--auth {
+      opacity: 0.14;
+    }
+
+    .fawry-watermark-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+    }
+
+    .fawry-content-layer {
+      position: relative;
+      z-index: 1;
+    }
+
+    .fawry-brand-img {
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 4px;
     }
   </style>
+
+  <!-- تهيئة Firebase Firestore التلقائية (ضع بيانات مشروعك هنا لتفعيل السحابة) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const FAWRY_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    try {
+      if (FAWRY_FIREBASE_CONFIG.apiKey && FAWRY_FIREBASE_CONFIG.projectId) {
+        const app = initializeApp(FAWRY_FIREBASE_CONFIG);
+        const db = getFirestore(app);
+        window.__FAWRY_CLOUD__ = {
+          db,
+          collection,
+          doc,
+          setDoc,
+          deleteDoc,
+          onSnapshot
+        };
+        if (typeof window.initCloudListeners === "function") {
+          window.initCloudListeners();
+        }
+      }
+    } catch (e) {
+      console.warn("Firebase init skipped/fallback to local:", e);
+    }
+  </script>
 </head>
-<body class="min-h-screen">
+<body>
   <div id="app"></div>
 
   <script>
+    const FAWRY_OFFICIAL_LOGO_URL = "https://media.almalnews.com/2025/12/46010/large/%D9%81%D9%88%D8%B1%D9%8A.jpg";
+
     const MASTER_ADMIN = {
-      id: "master-admin",
-      name: "أدمن النظام",
+      id: "master_admin",
+      name: "الإدارة العامة لفوري",
       code: "fawry",
-      pin: "same1999",
+      pin: "123456",
       role: "admin",
-      status: "approved",
-      supervisorId: "",
-      managerId: ""
+      status: "approved"
     };
 
     const STORAGE_KEYS = {
-      session: "fawry_pos_session_v6",
-      users: "fawry_pos_users_v6",
-      reports: "fawry_pos_reports_v6",
-      alerts: "fawry_pos_alerts_v6",
-      feedbacks: "fawry_pos_feedbacks_v6"
+      users: "fawry_sys_users_v1",
+      reports: "fawry_sys_reports_v1",
+      alerts: "fawry_sys_alerts_v1",
+      feedbacks: "fawry_sys_feedbacks_v1",
+      session: "fawry_sys_session_v1"
     };
 
-    const SHEET_TYPES = ["fast repair", "courier", "fawry plus", "same day"];
-    const DEVICE_TYPES = ["تأمين ريتيل", "تأمين فيزة", "تمليك تجار", "تمليك شركة", "fmcg"];
-    const DEVICE_MODELS = ["PAX A930", "PAX A960", "NEXGO", "Verifone 520", "Verifone520c"];
+    const DEVICE_MODELS = ["PAX A930", "PAX S90", "PAX D210", "Verifone VX520", "Ingenico", "أخرى"];
+    const DEVICE_TYPES = ["تأمين ريتيل", "تأمين تجاري", "فوري بلس", "ماكينة عادية", "أخرى"];
+    const SHEET_TYPES = ["same day", "fast repair", "next day", "أوديت", "أخرى"];
     const REPLACE_STATUSES = [
       "تم ربليس الجهاز",
       "العميل لديه جهاز اخر",
-      "لم يتوفر جهاز ربليس لدي المندوب",
-      "الجهاز غير مصنف للربليس",
-      "صيانة فورية"
+      "لم يتم الربليس لعدم توفر جهاز",
+      "لم يتم الربليس لرفض التاجر",
+      "لم يتم الربليس"
     ];
     const POST_MAINTENANCE_STATUSES = [
-      "تم اصلاح المشكلة وتسليم الجهاز للعميل",
       "تم سفر الجهاز",
-      "مشكلة قطع غيار"
+      "تم الإصلاح بالفرع",
+      "مشكلة قطع غيار",
+      "الجهاز يعمل بكفاءة",
+      "يحتاج متابعة"
     ];
-    const ISSUE_TYPES = [
-      "سوكت",
-      "شاشة",
-      "مدخل كرت الفيزا والكهرباء",
-      "طابعة",
-      "مجري الماجنتيك",
-      "التاتش",
-      "تمبر",
-      "زرار الباور",
-      "كيباد",
-      "مشكلة اخري"
-    ];
+    const ISSUE_TYPES = ["سوكت", "شاشة", "برنتر", "بطارية", "لوحة مفاتيح", "سوفت وير", "أخرى"];
 
     function getLocalDayKey(ts = Date.now()) {
       const d = new Date(ts);
@@ -107,37 +162,42 @@
 
     function formatDayKeyArabic(dayKey) {
       if (!dayKey) return "";
-      const parts = dayKey.split("-");
-      if (parts.length !== 3) return dayKey;
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      return d.toLocaleDateString("ar-EG", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+      const [y, m, d] = dayKey.split("-").map(Number);
+      const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+      return dt.toLocaleDateString("ar-EG", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric"
+      });
     }
 
     function formatTimeArabic(ts) {
       if (!ts) return "";
-      return new Date(ts).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+      return new Date(ts).toLocaleTimeString("ar-EG", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function getRecordDayKey(rec) {
+      if (!rec) return "";
+      if (rec.dayKey) return rec.dayKey;
+      if (rec.createdAt) return getLocalDayKey(rec.createdAt);
+      return "";
     }
 
     function getCountdownToMidnight() {
       const now = new Date();
-      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
-      const diffMs = Math.max(0, midnight.getTime() - now.getTime());
-      const totalSec = Math.floor(diffMs / 1000);
-      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
-      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
-      const s = String(totalSec % 60).padStart(2, "0");
-      return `${h}:${m}:${s}`;
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+      const diffMs = Math.max(0, midnight - now);
+      const hrs = String(Math.floor(diffMs / 3600000)).padStart(2, "0");
+      const mins = String(Math.floor((diffMs % 3600000) / 60000)).padStart(2, "0");
+      const secs = String(Math.floor((diffMs % 60000) / 1000)).padStart(2, "0");
+      return `${hrs}:${mins}:${secs}`;
     }
 
-    function getRecordDayKey(item) {
-      if (item && item.dayKey) return item.dayKey;
-      if (item && item.createdAt) return getLocalDayKey(item.createdAt);
-      return getLocalDayKey();
-    }
-
-    let deferredInstallPrompt = null;
-
-    let state = {
+    const state = {
       authMode: "login",
       loginCode: "",
       loginPin: "",
@@ -146,34 +206,27 @@
       regPin: "",
       regRole: "rep",
       currentUser: null,
-      cloudConnected: false,
-      users: [MASTER_ADMIN],
-      reports: [],
-      alerts: [],
-      feedbacks: [],
       activeTab: "",
       reportType: "closure",
       showPreview: false,
       supervisorPreviewReportId: null,
-      autoFilledClosureAccount: "",
-      autoFilledAuditAccount: "",
+      cloudConnected: false,
       currentDayKey: getLocalDayKey(),
       leaderViewMode: "today",
       archiveSelectedDay: "",
+      adminSearch: "",
+      searchQuery: "",
+      filterType: "all",
+      hierarchyAssignments: {},
+      resetPins: {},
+      autoFilledClosureAccount: "",
+      autoFilledAuditAccount: "",
       toastMessage: "",
-      passwordModal: {
-        open: false,
-        currentPin: "",
-        newPin: "",
-        confirmPin: ""
-      },
-      lightbox: {
-        open: false,
-        images: [],
-        index: 0,
-        zoom: 1,
-        title: ""
-      },
+      deferredInstallPrompt: null,
+      users: [MASTER_ADMIN],
+      reports: [],
+      alerts: [],
+      feedbacks: [],
       closureForm: {
         merchantAccount: "",
         serialNumber: "",
@@ -200,269 +253,324 @@
       },
       alertForm: {
         repId: "",
+        sheetType: "same day",
         merchantAccount: "",
         merchantPhone: "",
-        sheetType: "same day",
         notes: ""
       },
       managerAlertForm: {
         supervisorId: "",
+        sheetType: "same day",
         merchantAccount: "",
         merchantPhone: "",
-        sheetType: "same day",
         notes: ""
       },
-      searchQuery: "",
-      filterType: "all",
-      adminSearch: "",
-      resetPins: {},
-      hierarchyAssignments: {},
       cameraModal: {
         open: false,
         targetFormKey: "auditForm",
         stream: null,
         error: ""
+      },
+      passwordModal: {
+        open: false,
+        currentPin: "",
+        newPin: "",
+        confirmPin: ""
+      },
+      lightbox: {
+        open: false,
+        images: [],
+        index: 0,
+        zoom: 1,
+        title: ""
       }
     };
 
-    function showToast(msg) {
-      state.toastMessage = msg;
-      render();
-      clearTimeout(window.__FAWRY_TOAST_TIMER__);
-      window.__FAWRY_TOAST_TIMER__ = setTimeout(() => {
-        state.toastMessage = "";
-        render();
-      }, 2800);
-    }
-
-    async function copyTextToClipboard(text, label = "تم نسخ التقرير بنجاح") {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
-        } else {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          document.body.removeChild(ta);
-        }
-        showToast("✅ " + label);
-      } catch (e) {
-        alert("تعذر النسخ التلقائي، يمكنك تحديد النص ونسخه يدوياً.");
-      }
-    }
-
-    function startMidnightWatcher() {
-      setInterval(() => {
-        const latestDay = getLocalDayKey();
-        if (latestDay !== state.currentDayKey) {
-          state.currentDayKey = latestDay;
-          state.leaderViewMode = "today";
-          render();
-        } else {
-          const el = document.getElementById("midnightCountdownBadge");
-          if (el) el.textContent = getCountdownToMidnight();
-        }
-      }, 1000);
-    }
-
-    function getFawryLogoSvg(sizeClass = "w-14 h-14") {
+    // شعار فوري المدمج كاحتياطي فوري في حال تعذر تحميل الصورة الخارجية
+    function getFawryFallbackSvg(sizeClass = "w-11 h-11") {
       return `
-        <div class="relative inline-flex items-center justify-center ${sizeClass} rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 shadow-lg border border-amber-200/80 shrink-0 select-none">
-          <svg viewBox="0 0 120 120" class="w-4/5 h-4/5" xmlns="http://www.w3.org/2000/svg" aria-label="لوجو شركة فوري">
-            <circle cx="60" cy="60" r="46" fill="#0f172a" />
-            <path d="M68 24L35 66h22l-6 30 33-42H62z" fill="#fbbf24" />
-            <circle cx="84" cy="34" r="6" fill="#38bdf8" />
-          </svg>
+        <svg viewBox="0 0 120 64" class="${sizeClass} shrink-0 rounded-xl shadow bg-white p-1" aria-label="شعار فوري">
+          <rect width="120" height="64" rx="12" fill="#ffffff"/>
+          <text x="60" y="34" text-anchor="middle" font-family="Cairo, sans-serif" font-size="25" font-weight="800" fill="#172554">فوري</text>
+          <rect x="20" y="42" width="80" height="5" rx="2.5" fill="#facc15"/>
+          <circle cx="96" cy="18" r="5" fill="#eab308"/>
+        </svg>
+      `;
+    }
+
+    function getFawryLogoSvg(sizeClass = "w-11 h-11") {
+      return `
+        <img
+          src="${FAWRY_OFFICIAL_LOGO_URL}"
+          alt="شعار فوري"
+          class="${sizeClass} fawry-brand-img shrink-0 shadow"
+          onerror="this.outerHTML = getFawryFallbackSvg('${sizeClass}');"
+        />
+      `;
+    }
+
+    function renderWatermarkItem() {
+      return `
+        <div class="fawry-watermark-cell">
+          <img
+            src="${FAWRY_OFFICIAL_LOGO_URL}"
+            alt=""
+            class="w-16 h-16 rounded-xl object-contain bg-white/90 p-1.5 shadow-sm"
+            onerror="this.style.display='none';"
+          />
+          <span class="text-sm font-extrabold tracking-wide text-slate-900">فوري • Fawry</span>
         </div>
       `;
     }
 
-    function renderCopyrightFooter(darkTheme = false) {
+    function renderPageLogoBackground(isAuth = false) {
+      const cells = Array.from({ length: 48 }, () => renderWatermarkItem()).join("");
       return `
-        <footer class="w-full py-4 px-4 text-center ${darkTheme ? "text-blue-100 border-t border-white/10 mt-6 bg-slate-950/40" : "text-slate-600 border-t border-slate-200 bg-white mt-auto"}">
-          <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-2 text-xs font-extrabold">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full ${darkTheme ? "bg-amber-400/20 text-amber-300" : "bg-amber-100 text-amber-900"}">
-              ⚡ Fawry | فوري
-            </span>
-            <span>جميع الحقوق محفوظة لدي احمد رمضان 24503</span>
-          </div>
+        <div
+          class="fawry-watermark-layer ${isAuth ? "fawry-watermark-layer--auth" : ""}"
+          aria-hidden="true"
+        >
+          ${cells}
+        </div>
+      `;
+    }
+
+    function renderCopyrightFooter(isDark = false) {
+      return `
+        <footer class="fawry-content-layer py-3 px-4 text-center text-xs font-bold ${isDark ? "text-slate-300" : "text-slate-600"}">
+          نظام صيانة ومتابعة فوري • جميع الحقوق محفوظة
         </footer>
       `;
     }
 
-    function generateAppIconDataUrl() {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-        <defs>
-          <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fde047"/>
-            <stop offset="55%" stop-color="#f59e0b"/>
-            <stop offset="100%" stop-color="#ea580c"/>
-          </linearGradient>
-        </defs>
-        <rect width="512" height="512" rx="116" fill="url(#bgGrad)"/>
-        <circle cx="256" cy="256" r="176" fill="#0f172a"/>
-        <path d="M292 108L148 286h94l-24 118 144-178h-94z" fill="#fbbf24"/>
-        <circle cx="362" cy="146" r="24" fill="#38bdf8"/>
-      </svg>`;
-      return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+    function showToast(msg) {
+      state.toastMessage = msg;
+      render();
+      clearTimeout(window.__fawryToastTimer);
+      window.__fawryToastTimer = setTimeout(() => {
+        state.toastMessage = "";
+        render();
+      }, 2500);
     }
 
-    function setupPwaManifestAndServiceWorker() {
+    function copyTextToClipboard(text, msg = "تم النسخ بنجاح") {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("✅ " + msg)).catch(() => {
+          fallbackCopy(text, msg);
+        });
+      } else {
+        fallbackCopy(text, msg);
+      }
+    }
+
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
       try {
-        const iconUrl = generateAppIconDataUrl();
-        const appleIcon = document.createElement("link");
-        appleIcon.rel = "apple-touch-icon";
-        appleIcon.href = iconUrl;
-        document.head.appendChild(appleIcon);
+        document.execCommand("copy");
+        showToast("✅ " + msg);
+      } catch (e) {}
+      document.body.removeChild(ta);
+    }
 
-        const manifest = {
-          name: "نظام صيانة ومتابعة فوري",
-          short_name: "صيانة فوري",
-          start_url: "./",
-          scope: "./",
-          display: "standalone",
-          orientation: "portrait-primary",
-          background_color: "#f1f5f9",
-          theme_color: "#0f172a",
-          lang: "ar",
-          dir: "rtl",
-          icons: [
-            { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
-            { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
-          ]
-        };
-        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-        const manifestLink = document.createElement("link");
-        manifestLink.rel = "manifest";
-        manifestLink.href = URL.createObjectURL(manifestBlob);
-        document.head.appendChild(manifestLink);
-
-        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-          const swCode = `
-            const CACHE_NAME = 'fawry-pos-pwa-v1';
-            self.addEventListener('install', (event) => {
-              self.skipWaiting();
-            });
-            self.addEventListener('activate', (event) => {
-              event.waitUntil(self.clients.claim());
-            });
-            self.addEventListener('fetch', (event) => {
-              if (event.request.method !== 'GET') return;
-              event.respondWith(
-                fetch(event.request).catch(() => caches.match(event.request))
-              );
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: "application/javascript" });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
-        }
-      } catch (err) {
-        console.warn("PWA init notice:", err);
+    function installPwaApp() {
+      if (state.deferredInstallPrompt) {
+        state.deferredInstallPrompt.prompt();
+        state.deferredInstallPrompt.userChoice.finally(() => {
+          state.deferredInstallPrompt = null;
+          render();
+        });
+      } else {
+        alert("للتثبيت: افتح قائمة المتصفح (⋮ أو المشاركة) واختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».");
       }
     }
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
-      deferredInstallPrompt = e;
-      render();
+      state.deferredInstallPrompt = e;
     });
 
-    async function installPwaApp() {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice.catch(() => {});
-        deferredInstallPrompt = null;
-        render();
-      } else {
-        alert("لتثبيت التطبيق كبرنامج مستقل:\n• على أندرويد/ويندوز (Chrome / Edge): اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» من قائمة المتصفح.\n• على آيفون (Safari): اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».");
+    function setupPwaManifestAndServiceWorker() {
+      try {
+        const manifest = {
+          name: "نظام صيانة ومتابعة فوري",
+          short_name: "فوري صيانة",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#0f172a",
+          theme_color: "#172554",
+          icons: [
+            {
+              src: FAWRY_OFFICIAL_LOGO_URL,
+              sizes: "192x192",
+              type: "image/jpeg"
+            }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+        const link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (e) {}
+    }
+
+    function saveLocalState() {
+      const writeJsonSafely = (key, value) => {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      };
+
+      writeJsonSafely(STORAGE_KEYS.users, state.users);
+      writeJsonSafely(STORAGE_KEYS.alerts, state.alerts);
+      writeJsonSafely(STORAGE_KEYS.feedbacks, state.feedbacks);
+
+      if (writeJsonSafely(STORAGE_KEYS.reports, state.reports)) {
+        return;
+      }
+
+      // في حال امتلاء مساحة المتصفح المحلية بسبب كثرة الصور القديمة، يتم تفريغ الصور من أقدم التقارير في التخزين المحلي فقط
+      const trimmedReports = state.reports.map((r, idx) => {
+        if (idx < 25) return r;
+        return {
+          ...r,
+          photos: [],
+          photoCount: (r.photos && r.photos.length) || r.photoCount || 0
+        };
+      });
+
+      if (!writeJsonSafely(STORAGE_KEYS.reports, trimmedReports)) {
+        const metadataOnlyReports = state.reports.map(r => ({
+          ...r,
+          photos: [],
+          photoCount: (r.photos && r.photos.length) || r.photoCount || 0
+        }));
+        writeJsonSafely(STORAGE_KEYS.reports, metadataOnlyReports);
+      }
+    }
+
+    function setAuthenticatedUser(user, persist = true) {
+      state.currentUser = user;
+      if (persist) {
+        localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({
+          id: user.id,
+          code: user.code,
+          pin: String(user.pin)
+        }));
       }
     }
 
     function loadLocalState() {
       try {
-        const savedUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || "[]");
-        const cleanUsers = Array.isArray(savedUsers)
-          ? savedUsers.filter(u => u && u.code && u.code.toLowerCase() !== "fawry")
-          : [];
+        const rawUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || "[]");
+        const cleanUsers = Array.isArray(rawUsers) ? rawUsers.filter(u => u && u.id !== MASTER_ADMIN.id) : [];
         state.users = [MASTER_ADMIN, ...cleanUsers];
 
-        const savedReports = JSON.parse(localStorage.getItem(STORAGE_KEYS.reports) || "[]");
-        state.reports = Array.isArray(savedReports) ? savedReports : [];
+        const rawReports = JSON.parse(localStorage.getItem(STORAGE_KEYS.reports) || "[]");
+        state.reports = Array.isArray(rawReports) ? rawReports : [];
 
-        const savedAlerts = JSON.parse(localStorage.getItem(STORAGE_KEYS.alerts) || "[]");
-        state.alerts = Array.isArray(savedAlerts) ? savedAlerts : [];
+        const rawAlerts = JSON.parse(localStorage.getItem(STORAGE_KEYS.alerts) || "[]");
+        state.alerts = Array.isArray(rawAlerts) ? rawAlerts : [];
 
-        const savedFeedbacks = JSON.parse(localStorage.getItem(STORAGE_KEYS.feedbacks) || "[]");
-        state.feedbacks = Array.isArray(savedFeedbacks) ? savedFeedbacks : [];
+        const rawFeedbacks = JSON.parse(localStorage.getItem(STORAGE_KEYS.feedbacks) || "[]");
+        state.feedbacks = Array.isArray(rawFeedbacks) ? rawFeedbacks : [];
 
         const savedSession = JSON.parse(localStorage.getItem(STORAGE_KEYS.session) || "null");
-        if (savedSession) {
-          if (savedSession.code && savedSession.code.toLowerCase() === "fawry") {
-            const masterPin = savedSession.pin || MASTER_ADMIN.pin;
-            MASTER_ADMIN.pin = masterPin;
-            setAuthenticatedUser(MASTER_ADMIN, false);
+        if (savedSession && savedSession.code && savedSession.pin) {
+          if (savedSession.code.toLowerCase() === "fawry" && String(savedSession.pin) === String(MASTER_ADMIN.pin)) {
+            state.currentUser = MASTER_ADMIN;
           } else {
-            const found = state.users.find(u => u.id === savedSession.id && u.status === "approved");
-            if (found) setAuthenticatedUser(found, false);
+            const found = state.users.find(
+              u => u.id !== MASTER_ADMIN.id &&
+                   u.code.toLowerCase() === String(savedSession.code).toLowerCase() &&
+                   String(u.pin) === String(savedSession.pin) &&
+                   u.status === "approved"
+            );
+            if (found) state.currentUser = found;
           }
         }
-      } catch (err) {
-        console.error("Local load error:", err);
+      } catch (e) {}
+    }
+
+    function isAlertVisited(alertItem) {
+      return Boolean(alertItem && (alertItem.visited || alertItem.status === "visited"));
+    }
+
+    function findMatchingReportForAlert(alertItem) {
+      if (!alertItem || !alertItem.merchantAccount) return null;
+      const acc = String(alertItem.merchantAccount).trim().toLowerCase();
+      return (state.reports || []).find(r =>
+        String(r.merchantAccount || "").trim().toLowerCase() === acc &&
+        (!alertItem.createdAt || (r.createdAt || 0) >= alertItem.createdAt)
+      ) || null;
+    }
+
+    async function syncAlertsWithReports(latestReport = null) {
+      let changed = false;
+      const candidateReports = latestReport ? [latestReport, ...state.reports] : state.reports;
+      state.alerts = (state.alerts || []).map(a => {
+        if (isAlertVisited(a)) return a;
+        const acc = String(a.merchantAccount || "").trim().toLowerCase();
+        if (!acc) return a;
+        const match = candidateReports.find(r =>
+          String(r.merchantAccount || "").trim().toLowerCase() === acc &&
+          (!a.createdAt || (r.createdAt || 0) >= a.createdAt)
+        );
+        if (match) {
+          changed = true;
+          return {
+            ...a,
+            visited: true,
+            status: "visited",
+            visitedReportType: match.typeLabel || (match.type === "audit" ? "تقرير أوديت" : "تقرير إغلاق طلب الصيانة"),
+            visitedDateStr: match.dateStr || new Date().toLocaleDateString("ar-EG")
+          };
+        }
+        return a;
+      });
+      if (changed) {
+        saveLocalState();
       }
     }
 
-    function saveLocalState() {
-      const nonAdminUsers = state.users.filter(u => u.id !== MASTER_ADMIN.id && u.code.toLowerCase() !== "fawry");
-      localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(nonAdminUsers));
-      localStorage.setItem(STORAGE_KEYS.reports, JSON.stringify(state.reports));
-      localStorage.setItem(STORAGE_KEYS.alerts, JSON.stringify(state.alerts));
-      localStorage.setItem(STORAGE_KEYS.feedbacks, JSON.stringify(state.feedbacks));
-    }
+    function startMidnightWatcher() {
+      setInterval(() => {
+        const badge = document.getElementById("midnightCountdownBadge");
+        if (badge) badge.textContent = getCountdownToMidnight();
 
-    function getDefaultTabForRole(role) {
-      if (role === "admin") return "admin_accounts";
-      if (role === "supervisor" || role === "manager") return "team_reports";
-      return "new_report";
-    }
-
-    function setAuthenticatedUser(user, resetTab = true) {
-      state.currentUser = user;
-      state.showPreview = false;
-      state.supervisorPreviewReportId = null;
-      state.leaderViewMode = "today";
-      state.currentDayKey = getLocalDayKey();
-      localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({ id: user.id, code: user.code, pin: user.pin }));
-      if (resetTab || !state.activeTab) {
-        state.activeTab = getDefaultTabForRole(user.role);
-      }
-      if (user.role === "supervisor" && !state.alertForm.repId) {
-        const teamReps = getTeamRepsForSupervisor(user.id);
-        if (teamReps.length > 0) state.alertForm.repId = teamReps[0].id;
-      }
-      if (user.role === "manager" && !state.managerAlertForm.supervisorId) {
-        const sups = getSubordinateSupervisors(user.id);
-        if (sups.length > 0) state.managerAlertForm.supervisorId = sups[0].id;
-      }
+        const nowDay = getLocalDayKey();
+        if (nowDay !== state.currentDayKey) {
+          state.currentDayKey = nowDay;
+          if (state.leaderViewMode === "today") {
+            render();
+          }
+        }
+      }, 1000);
     }
 
     function initCloudListeners() {
       const tryBind = () => {
         const cloud = window.__FAWRY_CLOUD__;
-        if (!cloud) {
-          setTimeout(tryBind, 150);
+        if (!cloud || !cloud.db || !cloud.collection || !cloud.onSnapshot) {
+          state.cloudConnected = false;
           return;
         }
-        const { db, collection, onSnapshot } = cloud;
+        if (window.__FAWRY_CLOUD_BOUND__) return;
+        window.__FAWRY_CLOUD_BOUND__ = true;
         state.cloudConnected = true;
+        const { db, collection, onSnapshot } = cloud;
 
         onSnapshot(collection(db, "users"), (snap) => {
           const cloudUsers = [];
           snap.forEach((d) => {
             const data = d.data();
-            if (data && data.code && data.code.toLowerCase() !== "fawry") {
+            if (data && data.id !== MASTER_ADMIN.id) {
               cloudUsers.push({ id: d.id, ...data });
             }
           });
@@ -484,26 +592,29 @@
           render();
         });
 
-        onSnapshot(collection(db, "maintenance_reports"), (snap) => {
+        onSnapshot(collection(db, "maintenance_reports"), async (snap) => {
           const list = [];
           snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
           list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
           state.reports = list;
+          await syncAlertsWithReports();
           saveLocalState();
           render();
         });
 
-        onSnapshot(collection(db, "missed_visits"), (snap) => {
+        onSnapshot(collection(db, "missed_visits"), async (snap) => {
           const list = [];
           snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
           list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
           state.alerts = list;
+          await syncAlertsWithReports();
           saveLocalState();
           render();
         });
       };
       tryBind();
     }
+    window.initCloudListeners = initCloudListeners;
 
     async function cloudSave(colName, id, payload) {
       saveLocalState();
@@ -1028,11 +1139,45 @@
       render();
     }
 
+    // ضغط الصور بكفاءة عالية لتوفير المساحة وضمان استيعاب عدد كبير من التقارير والصور
+    async function compressImageDataUrl(dataUrl, maxWidth = 760, quality = 0.55) {
+      return new Promise((resolve) => {
+        if (!dataUrl || typeof dataUrl !== "string") {
+          resolve(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width || maxWidth;
+          let h = img.height || Math.round(maxWidth * 0.75);
+          if (w > maxWidth) {
+            h = Math.round((h * maxWidth) / w);
+            w = maxWidth;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          try {
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
     function handlePhotoUpload(targetFormKey, files) {
       if (!files || !files.length) return;
       const readers = Array.from(files).map(file => new Promise((resolve) => {
         const reader = new FileReader();
-        reader.onload = () => resolve({ name: file.name || "photo.jpg", dataUrl: reader.result });
+        reader.onload = async () => {
+          const compressedUrl = await compressImageDataUrl(reader.result, 760, 0.55);
+          resolve({ name: file.name || "photo.jpg", dataUrl: compressedUrl });
+        };
         reader.readAsDataURL(file);
       }));
       Promise.all(readers).then((imgs) => {
@@ -1078,15 +1223,23 @@
       }
     }
 
-    function capturePhotoFromCamera() {
+    async function capturePhotoFromCamera() {
       const videoEl = document.getElementById("liveCameraVideo");
       if (!videoEl) return;
+      const maxWidth = 760;
+      let w = videoEl.videoWidth || 1280;
+      let h = videoEl.videoHeight || 720;
+      if (w > maxWidth) {
+        h = Math.round((h * maxWidth) / w);
+        w = maxWidth;
+      }
       const canvas = document.createElement("canvas");
-      canvas.width = videoEl.videoWidth || 1280;
-      canvas.height = videoEl.videoHeight || 720;
+      canvas.width = w;
+      canvas.height = h;
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      ctx.drawImage(videoEl, 0, 0, w, h);
+      const rawDataUrl = canvas.toDataURL("image/jpeg", 0.55);
+      const dataUrl = await compressImageDataUrl(rawDataUrl, maxWidth, 0.55);
       const targetKey = state.cameraModal.targetFormKey || "auditForm";
       state[targetKey].photos = [
         ...(state[targetKey].photos || []),
@@ -1295,6 +1448,7 @@
 
         state.reports = [record, ...state.reports];
         await cloudSave("maintenance_reports", record.id, record);
+        await syncAlertsWithReports(record);
 
         state.closureForm = {
           merchantAccount: "",
@@ -1346,6 +1500,7 @@
 
         state.reports = [record, ...state.reports];
         await cloudSave("maintenance_reports", record.id, record);
+        await syncAlertsWithReports(record);
 
         state.auditForm = {
           merchantAccount: "",
@@ -1388,6 +1543,8 @@
       const alertItem = {
         id: "alrt_" + nowTs,
         targetType: "rep",
+        status: "pending",
+        visited: false,
         senderId: sup.id,
         senderName: sup.name,
         senderRole: sup.role,
@@ -1448,6 +1605,8 @@
       const alertItem = {
         id: "alrt_" + nowTs,
         targetType: "supervisor",
+        status: "pending",
+        visited: false,
         senderId: mgr.id,
         senderName: mgr.name,
         senderRole: mgr.role,
@@ -1482,6 +1641,59 @@
 
       await sendToWhatsAppWithPhotos(waMsg, []);
       render();
+    }
+
+    function renderLeaderAlertsSection(visibleAlerts) {
+      if (!visibleAlerts || !visibleAlerts.length) return "";
+      const pendingAlerts = visibleAlerts.filter(a => !isAlertVisited(a));
+      const visitedAlerts = visibleAlerts.filter(a => isAlertVisited(a));
+
+      return `
+        <div class="pt-3 border-t border-slate-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+            <span class="text-slate-700">سجل التنبيهات (${visibleAlerts.length})</span>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">بانتظار الزيارة: ${pendingAlerts.length}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900">تمت الزيارة: ${visitedAlerts.length}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${visibleAlerts.map(a => {
+              const done = isAlertVisited(a);
+              const matchedRep = findMatchingReportForAlert(a);
+              const targetLabel = a.targetType === "supervisor"
+                ? `المشرف: ${escapeHtml(a.supervisorName || "")} (${escapeHtml(a.supervisorCode || "")})`
+                : `المندوب: ${escapeHtml(a.repName || "")} (${escapeHtml(a.repCode || "")})`;
+              const visitInfo = done
+                ? (matchedRep
+                    ? `${escapeHtml(matchedRep.typeLabel || "")} • ${escapeHtml(matchedRep.dateStr || "")} ${matchedRep.timeStr ? `• ${escapeHtml(matchedRep.timeStr)}` : ""}`
+                    : `${escapeHtml(a.visitedReportType || "تم إرسال تقرير")} • ${escapeHtml(a.visitedDateStr || "")}`)
+                : "";
+
+              return `
+                <div class="p-3.5 rounded-xl border text-xs flex flex-col justify-between gap-2 ${done ? "bg-emerald-50/70 border-emerald-200" : "bg-amber-50/70 border-amber-200"}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="font-extrabold text-slate-900">${targetLabel}</div>
+                      <div class="text-slate-700 mt-1">
+                        شيت: <strong>${escapeHtml(a.sheetType || "")}</strong> • حساب: <strong class="text-blue-900">${escapeHtml(a.merchantAccount || "")}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone || "")}</strong>
+                      </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold shrink-0 ${done ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"}">
+                      ${done ? "✓ تمت الزيارة" : "⏳ متأخر"}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-slate-500 border-t ${done ? "border-emerald-200/70" : "border-amber-200/70"} pt-1.5">
+                    <span>أُرسل: ${escapeHtml(a.dateStr || "")}</span>
+                    ${done ? `<span class="font-bold text-emerald-800">${visitInfo}</span>` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
     }
 
     function getReportFormattedText(r) {
@@ -1547,65 +1759,18 @@
 
       const ws = XLSX.utils.json_to_sheet(exportData);
       const colWidths = [
-        { wch: 15 },
-        { wch: 12 },
-        { wch: 24 },
-        { wch: 22 },
-        { wch: 16 },
-        { wch: 22 },
-        { wch: 20 },
-        { wch: 20 },
-        { wch: 16 },
-        { wch: 20 },
-        { wch: 18 },
-        { wch: 28 },
-        { wch: 20 },
-        { wch: 22 },
-        { wch: 34 },
-        { wch: 22 },
-        { wch: 34 },
-        { wch: 12 }
+        { wch: 15 }, { wch: 12 }, { wch: 24 }, { wch: 22 }, { wch: 16 },
+        { wch: 22 }, { wch: 20 }, { wch: 20 }, { wch: 16 }, { wch: 20 },
+        { wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 22 }, { wch: 34 },
+        { wch: 22 }, { wch: 34 }, { wch: 12 }
       ];
       ws["!cols"] = colWidths;
-
-      const range = XLSX.utils.decode_range(ws["!ref"] || "A1:R1");
-      for (let R = range.s.r; R <= range.e.r; ++R) {
-        for (let C = range.s.c; C <= range.e.c; ++C) {
-          const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
-          const cell = ws[cellRef];
-          if (!cell) continue;
-          cell.s = {
-            alignment: {
-              horizontal: "right",
-              vertical: "center",
-              wrapText: true
-            },
-            font: {
-              name: "Cairo",
-              sz: R === 0 ? 11 : 10,
-              bold: R === 0 || C === 5 || C === 7
-            },
-            fill: R === 0 ? { fgColor: { rgb: "172554" } } : (R % 2 === 0 ? { fgColor: { rgb: "F8FAFC" } } : undefined),
-            border: {
-              top: { style: "thin", color: { rgb: "CBD5E1" } },
-              bottom: { style: "thin", color: { rgb: "CBD5E1" } },
-              left: { style: "thin", color: { rgb: "CBD5E1" } },
-              right: { style: "thin", color: { rgb: "CBD5E1" } }
-            }
-          };
-          if (R === 0 && cell.s.font) {
-            cell.s.font.color = { rgb: "FFFFFF" };
-          }
-        }
-      }
-
-      ws["!rows"] = Array.from({ length: range.e.r + 1 }, (_, idx) => ({ hpt: idx === 0 ? 28 : 26 }));
 
       const wb = XLSX.utils.book_new();
       wb.Workbook = wb.Workbook || {};
       wb.Workbook.Views = [{ RTL: true }];
       XLSX.utils.book_append_sheet(wb, ws, "التقارير");
-      XLSX.writeFile(wb, filename, { cellStyles: true });
+      XLSX.writeFile(wb, filename);
     }
 
     function escapeHtml(str) {
@@ -1756,12 +1921,13 @@
 
     function renderAuthScreen() {
       return `
-        <div class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
-          <div class="flex-1 flex items-center justify-center p-4">
-            <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
+        <div class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 relative">
+          ${renderPageLogoBackground(true)}
+          <div class="fawry-content-layer flex-1 flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white/95 rounded-2xl shadow-2xl p-6 md:p-8 space-y-6">
               <div class="text-center space-y-2">
                 <div class="flex justify-center">
-                  ${getFawryLogoSvg("w-16 h-16")}
+                  ${getFawryLogoSvg("w-20 h-20")}
                 </div>
                 <div class="text-xs font-extrabold tracking-wide text-amber-600">Fawry | شركة فوري</div>
                 <h1 class="text-2xl font-extrabold text-slate-900">نظام صيانة ومتابعة فوري</h1>
@@ -2208,6 +2374,8 @@
       const rep = state.currentUser;
       const isAudit = state.reportType === "audit";
       const myAlerts = getVisibleAlertsForUser(rep);
+      const activeAlerts = myAlerts.filter(a => !isAlertVisited(a));
+      const completedAlerts = myAlerts.filter(a => isAlertVisited(a));
       const myHistory = getVisibleReportsForUser(rep);
       const cf = state.closureForm;
       const af = state.auditForm;
@@ -2244,19 +2412,51 @@
               `}
             </div>
           ` : `
-            ${myAlerts.length > 0 ? `
-              <div class="glass-card p-5 border-r-4 border-r-amber-500 space-y-3">
-                <h3 class="font-extrabold text-amber-800 text-base">⚠️ تنبيهات أجهزة متأخرة / لم يتم زيارتها (${myAlerts.length})</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  ${myAlerts.map(a => `
-                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm space-y-1">
-                      <div class="font-bold text-slate-900">رقم الحساب: <span class="text-blue-800">${escapeHtml(a.merchantAccount)}</span></div>
-                      <div class="text-slate-700">رقم تليفون التاجر: <span class="font-bold">${escapeHtml(a.merchantPhone)}</span></div>
-                      ${a.sheetType ? `<div class="text-xs text-slate-700">نوع الشيت: <strong>${escapeHtml(a.sheetType)}</strong></div>` : ""}
-                      <div class="text-[11px] text-slate-500">من: ${escapeHtml(a.senderName)} • ${escapeHtml(a.dateStr)}</div>
+            ${(activeAlerts.length > 0 || completedAlerts.length > 0) ? `
+              <div class="space-y-3">
+                ${activeAlerts.length > 0 ? `
+                  <div class="glass-card p-5 border-r-4 border-r-amber-500 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <h3 class="font-extrabold text-amber-800 text-base">⚠️ تنبيهات أجهزة متأخرة / لم يتم زيارتها (${activeAlerts.length})</h3>
+                      <span class="text-[11px] font-bold text-slate-500">يختفي التنبيه من هنا تلقائياً فور إرسال تقرير على نفس رقم الحساب</span>
                     </div>
-                  `).join("")}
-                </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      ${activeAlerts.map(a => `
+                        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm space-y-1">
+                          <div class="font-bold text-slate-900">رقم الحساب: <span class="text-blue-800">${escapeHtml(a.merchantAccount)}</span></div>
+                          <div class="text-slate-700">رقم تليفون التاجر: <span class="font-bold">${escapeHtml(a.merchantPhone)}</span></div>
+                          ${a.sheetType ? `<div class="text-xs text-slate-700">نوع الشيت: <strong>${escapeHtml(a.sheetType)}</strong></div>` : ""}
+                          <div class="text-[11px] text-slate-500">من: ${escapeHtml(a.senderName)} • ${escapeHtml(a.dateStr)}</div>
+                        </div>
+                      `).join("")}
+                    </div>
+                  </div>
+                ` : ""}
+
+                ${completedAlerts.length > 0 ? `
+                  <div class="glass-card p-4 border-r-4 border-r-emerald-600 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <h4 class="font-extrabold text-emerald-800 text-sm">✓ تنبيهات تمت زيارتها وإرسال تقريرها (${completedAlerts.length})</h4>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      ${completedAlerts.map(a => {
+                        const matchedRep = findMatchingReportForAlert(a);
+                        const doneBadge = matchedRep
+                          ? `${escapeHtml(matchedRep.typeLabel || "")} • ${escapeHtml(matchedRep.dateStr || "")}`
+                          : `${escapeHtml(a.visitedReportType || "تم التنفيذ")} • ${escapeHtml(a.visitedDateStr || "")}`;
+                        return `
+                          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs flex items-center justify-between gap-2">
+                            <div>
+                              <div class="font-extrabold text-slate-900">حساب: <span class="text-emerald-900">${escapeHtml(a.merchantAccount)}</span></div>
+                              <div class="text-slate-600 mt-0.5">${doneBadge}</div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold shrink-0">تمت الزيارة</span>
+                          </div>
+                        `;
+                      }).join("")}
+                    </div>
+                  </div>
+                ` : ""}
               </div>
             ` : ""}
 
@@ -2404,14 +2604,14 @@
 
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">الملاحظات</label>
-                    <textarea rows="2" value="${escapeHtml(cf.notes)}"
+                    <textarea rows="2"
                       oninput="state.closureForm.notes = this.value"
                       placeholder="أدخل ملاحظات التقرير أو اتركها فارغة..."
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600">${escapeHtml(cf.notes)}</textarea>
                   </div>
 
                   <div class="space-y-2">
-                    <label class="block text-xs font-bold text-slate-700">تصوير / إرفاق صورة (إغلاق الطلب أو الجهاز أو الريسيبت)</label>
+                    <label class="block text-xs font-bold text-slate-700">تصوير / إرفاق صورة (يتم ضغطها تلقائياً لتوفير المساحة)</label>
                     <div class="flex flex-wrap gap-2 items-center">
                       <button type="button" onclick="openCameraModal('closureForm')"
                         class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold">
@@ -2484,14 +2684,14 @@
 
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">سبب عدم اغلاق طلب الصيانة</label>
-                    <textarea rows="2" value="${escapeHtml(af.notes)}"
+                    <textarea rows="2"
                       oninput="state.auditForm.notes = this.value"
                       placeholder="اكتب سبب عدم اغلاق طلب الصيانة بالتفصيل..."
                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-600">${escapeHtml(af.notes)}</textarea>
                   </div>
 
                   <div class="space-y-2">
-                    <label class="block text-xs font-bold text-slate-700">إضافة الصور</label>
+                    <label class="block text-xs font-bold text-slate-700">إضافة الصور (يتم ضغطها تلقائياً لتوفير المساحة)</label>
                     <div class="flex flex-wrap gap-2 items-center">
                       <button type="button" onclick="openCameraModal('auditForm')"
                         class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold">
@@ -2675,14 +2875,14 @@
                 <input type="text" required value="${escapeHtml(state.alertForm.merchantAccount)}"
                   oninput="state.alertForm.merchantAccount = this.value"
                   placeholder="رقم حساب التاجر"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
                 <input type="text" required value="${escapeHtml(state.alertForm.merchantPhone)}"
                   oninput="state.alertForm.merchantPhone = this.value"
                   placeholder="01xxxxxxxxx"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
                 <button type="submit"
@@ -2692,22 +2892,7 @@
               </div>
             </form>
 
-            ${visibleAlerts.length > 0 ? `
-              <div class="pt-3 border-t border-slate-100 space-y-2">
-                <div class="text-xs font-bold text-slate-600">سجل التنبيهات (${visibleAlerts.length})</div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  ${visibleAlerts.map(a => `
-                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
-                      <div>
-                        <div class="font-bold text-slate-900">${a.targetType === "supervisor" ? "تنبيه من مدير المنطقة" : "المندوب: " + escapeHtml(a.repName || "") + " (" + escapeHtml(a.repCode || "") + ")"}</div>
-                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount || "")}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone || "")}</strong></div>
-                      </div>
-                      <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr || "")}</span>
-                    </div>
-                  `).join("")}
-                </div>
-              </div>
-            ` : ""}
+            ${renderLeaderAlertsSection(visibleAlerts)}
           </div>
 
           ${visibleFeedbacks.length > 0 ? `
@@ -2871,14 +3056,14 @@
                 <input type="text" required value="${escapeHtml(state.managerAlertForm.merchantAccount)}"
                   oninput="state.managerAlertForm.merchantAccount = this.value"
                   placeholder="رقم حساب التاجر"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">رقم تليفون التاجر *</label>
                 <input type="text" required value="${escapeHtml(state.managerAlertForm.merchantPhone)}"
                   oninput="state.managerAlertForm.merchantPhone = this.value"
                   placeholder="01xxxxxxxxx"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600" />
               </div>
               <div>
                 <button type="submit"
@@ -2888,22 +3073,7 @@
               </div>
             </form>
 
-            ${visibleAlerts.length > 0 ? `
-              <div class="pt-3 border-t border-slate-100 space-y-2">
-                <div class="text-xs font-bold text-slate-600">سجل تنبيهات المشرفين (${visibleAlerts.length})</div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  ${visibleAlerts.map(a => `
-                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
-                      <div>
-                        <div class="font-bold text-slate-900">المشرف: ${escapeHtml(a.supervisorName || "")} (${escapeHtml(a.supervisorCode || "")})</div>
-                        <div class="text-slate-700 mt-0.5">شيت: <strong>${escapeHtml(a.sheetType || "")}</strong> • حساب: <strong>${escapeHtml(a.merchantAccount || "")}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone || "")}</strong></div>
-                      </div>
-                      <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(a.dateStr || "")}</span>
-                    </div>
-                  `).join("")}
-                </div>
-              </div>
-            ` : ""}
+            ${renderLeaderAlertsSection(visibleAlerts)}
           </div>
 
           ${visibleFeedbacks.length > 0 ? `
@@ -2972,11 +3142,12 @@
       const isManager = u.role === "manager";
 
       return `
-        <div class="min-h-screen flex flex-col">
-          <header class="bg-blue-950 text-white px-4 py-3.5 shadow-md">
+        <div class="min-h-screen flex flex-col relative">
+          ${renderPageLogoBackground(false)}
+          <header class="fawry-content-layer bg-blue-950 text-white px-4 py-3.5 shadow-md">
             <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                ${getFawryLogoSvg("w-11 h-11")}
+                ${getFawryLogoSvg("w-12 h-12")}
                 <div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-extrabold text-sm md:text-base">نظام صيانة ومتابعة فوري</span>
@@ -3007,7 +3178,7 @@
             </div>
           </header>
 
-          <main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
+          <main class="fawry-content-layer flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
             ${isAdmin ? renderAdminPanel() : (isRep ? renderRepPanel() : (isManager ? renderManagerPanel() : renderSupervisorPanel()))}
           </main>
           ${renderCopyrightFooter(false)}
