@@ -131,7 +131,8 @@
       reports: "fawry_sys_reports_v1",
       alerts: "fawry_sys_alerts_v1",
       feedbacks: "fawry_sys_feedbacks_v1",
-      session: "fawry_sys_session_v1"
+      session: "fawry_sys_session_v1",
+      dismissedAlerts: "fawry_dismissed_alerts_v1"
     };
 
     const DEVICE_MODELS = ["PAX A930", "PAX S90", "PAX D210", "Verifone VX520", "Ingenico", "أخرى"];
@@ -224,6 +225,7 @@
       autoFilledAuditAccount: "",
       toastMessage: "",
       deferredInstallPrompt: null,
+      dismissedAlertIds: [],
       users: [MASTER_ADMIN],
       reports: [],
       alerts: [],
@@ -417,6 +419,22 @@
       } catch (e) {}
     }
 
+    function saveDismissedAlerts() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.dismissedAlerts, JSON.stringify(state.dismissedAlertIds || []));
+      } catch (e) {}
+    }
+
+    function hideVisitedAlert(alertId) {
+      if (!alertId) return;
+      if (!Array.isArray(state.dismissedAlertIds)) state.dismissedAlertIds = [];
+      if (!state.dismissedAlertIds.includes(alertId)) {
+        state.dismissedAlertIds.push(alertId);
+        saveDismissedAlerts();
+      }
+      render();
+    }
+
     function saveLocalState() {
       const writeJsonSafely = (key, value) => {
         try {
@@ -430,6 +448,7 @@
       writeJsonSafely(STORAGE_KEYS.users, state.users);
       writeJsonSafely(STORAGE_KEYS.alerts, state.alerts);
       writeJsonSafely(STORAGE_KEYS.feedbacks, state.feedbacks);
+      writeJsonSafely(STORAGE_KEYS.dismissedAlerts, state.dismissedAlertIds || []);
 
       if (writeJsonSafely(STORAGE_KEYS.reports, state.reports)) {
         return;
@@ -467,6 +486,9 @@
 
     function loadLocalState() {
       try {
+        const rawDismissed = JSON.parse(localStorage.getItem(STORAGE_KEYS.dismissedAlerts) || "[]");
+        state.dismissedAlertIds = Array.isArray(rawDismissed) ? rawDismissed : [];
+
         const rawUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || "[]");
         const cleanUsers = Array.isArray(rawUsers) ? rawUsers.filter(u => u && u.id !== MASTER_ADMIN.id) : [];
         state.users = [MASTER_ADMIN, ...cleanUsers];
@@ -499,6 +521,11 @@
 
     function isAlertVisited(alertItem) {
       return Boolean(alertItem && (alertItem.visited || alertItem.status === "visited"));
+    }
+
+    function isAlertDismissed(alertItem) {
+      if (!alertItem || !alertItem.id) return false;
+      return Array.isArray(state.dismissedAlertIds) && state.dismissedAlertIds.includes(alertItem.id);
     }
 
     function findMatchingReportForAlert(alertItem) {
@@ -859,26 +886,25 @@
 
     function getVisibleAlertsForUser(user) {
       if (!user || user.role === "admin") return [];
+      let list = [];
       if (user.role === "rep") {
-        return state.alerts.filter(a => a.targetType === "rep" && (a.repId === user.id || a.repCode === user.code));
-      }
-      if (user.role === "supervisor") {
+        list = state.alerts.filter(a => a.targetType === "rep" && (a.repId === user.id || a.repCode === user.code));
+      } else if (user.role === "supervisor") {
         const reps = getTeamRepsForSupervisor(user.id);
         const repIds = new Set(reps.map(r => r.id));
-        return state.alerts.filter(
+        list = state.alerts.filter(
           a => (a.targetType === "supervisor" && a.supervisorId === user.id) ||
                (a.senderId === user.id) ||
                repIds.has(a.repId)
         );
-      }
-      if (user.role === "manager") {
+      } else if (user.role === "manager") {
         const sups = getSubordinateSupervisors(user.id);
         const supIds = new Set(sups.map(s => s.id));
-        return state.alerts.filter(
+        list = state.alerts.filter(
           a => a.senderId === user.id || (a.targetType === "supervisor" && supIds.has(a.supervisorId))
         );
       }
-      return [];
+      return list.filter(a => !isAlertDismissed(a));
     }
 
     function getVisibleFeedbacksForUser(user) {
@@ -1678,9 +1704,17 @@
                         شيت: <strong>${escapeHtml(a.sheetType || "")}</strong> • حساب: <strong class="text-blue-900">${escapeHtml(a.merchantAccount || "")}</strong> • هاتف: <strong>${escapeHtml(a.merchantPhone || "")}</strong>
                       </div>
                     </div>
-                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold shrink-0 ${done ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"}">
-                      ${done ? "✓ تمت الزيارة" : "⏳ متأخر"}
-                    </span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${done ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"}">
+                        ${done ? "✓ تمت الزيارة" : "⏳ متأخر"}
+                      </span>
+                      ${done ? `
+                        <button type="button" onclick="hideVisitedAlert('${a.id}')"
+                          class="px-2.5 py-0.5 rounded-md bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold transition">
+                          إخفاء
+                        </button>
+                      ` : ""}
+                    </div>
                   </div>
                   <div class="flex items-center justify-between text-[11px] text-slate-500 border-t ${done ? "border-emerald-200/70" : "border-amber-200/70"} pt-1.5">
                     <span>أُرسل: ${escapeHtml(a.dateStr || "")}</span>
@@ -2448,7 +2482,13 @@
                               <div class="font-extrabold text-slate-900">حساب: <span class="text-emerald-900">${escapeHtml(a.merchantAccount)}</span></div>
                               <div class="text-slate-600 mt-0.5">${doneBadge}</div>
                             </div>
-                            <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold shrink-0">تمت الزيارة</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                              <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold">تمت الزيارة</span>
+                              <button type="button" onclick="hideVisitedAlert('${a.id}')"
+                                class="px-2.5 py-0.5 rounded-md bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold transition">
+                                إخفاء
+                              </button>
+                            </div>
                           </div>
                         `;
                       }).join("")}
